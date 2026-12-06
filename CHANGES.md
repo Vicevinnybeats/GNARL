@@ -766,3 +766,15 @@ the merge commit forward: `git log 7651809..`.
   browser engine); all 47 committed patches render byte-identical.
 - `tests/test_wobble.py` covers every rate, retrigger with its phase knob,
   the wheel's rate and the amount (bit-identical at 100%).
+
+## 2026-12-06 - RIDDIM GENERATOR engine
+
+- `ui/src/riddim/`: seven style recipes as JSON. A generator turns a recipe,
+  a seed, four macros (aggression, movement, darkness, rate) and five locks
+  into a patch. Hard rules hold for every result: a synced wobble that
+  restarts on each note, the mono sub with the growl high-passed above it,
+  grit into OTT, and a level measured offline to -6 dBFS.
+- Also: mutate, undo/redo of the last 20, and the wobble shape library.
+- The OSC tables gain `Sine`, appended (for the Sine + FM source).
+- `tools/riddim_generate.mjs` and `tests/test_riddim.py`
+  (docs/design/riddim-02-generator.md).

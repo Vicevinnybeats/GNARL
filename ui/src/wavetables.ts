@@ -231,6 +231,13 @@ export const TABLES: readonly { name: string; about: string; shape: Shape }[] = 
       return k <= top ? 1 / Math.sqrt(k) : k < top + 1 ? (top + 1 - k) / Math.sqrt(k) : 0;
     }, 64),
   },
+  // Appended for the RIDDIM generator's Sine+FM source (riddim/engine.ts):
+  // a pure sine at frame 0, a little of its 2nd and 3rd harmonics by 255.
+  {
+    name: 'Sine',
+    about: 'a sine, warming toward its first overtones',
+    shape: additive((k, m) => (k === 1 ? 1 : k === 2 ? 0.25 * m : k === 3 ? 0.12 * m : 0), 3),
+  },
 ];
 
 export const TABLE_NAMES: readonly string[] = TABLES.map((t) => t.name);

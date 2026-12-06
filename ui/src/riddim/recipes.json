@@ -1,0 +1,1316 @@
+{
+  "version": 1,
+  "about": "RIDDIM GENERATOR style recipes (docs/design/riddim-02-generator.md). Every number is in the ENGINE's units (src/common/synth_parameters.cpp). A range is [lo, hi]; {\"lo\", \"hi\", \"by\"} lets a macro lean on it (aggression, movement, darkness, -darkness for the opposite way). A list of {value, w} is a weighted choice. The hard rules (riddim/engine.ts enforceHardRules) are applied after any recipe, so a recipe cannot break them.",
+  "recipes": [
+    {
+      "id": "classic",
+      "name": "Classic Wobble",
+      "about": "the slow dubstep wob: a saw-to-square table through a low pass that the wobble opens and shuts",
+      "osc": {
+        "tables": [
+          {
+            "value": "Basic",
+            "w": 2
+          },
+          {
+            "value": "Growl",
+            "w": 3
+          },
+          {
+            "value": "Wub",
+            "w": 2
+          }
+        ],
+        "frame": {
+          "lo": 60,
+          "hi": 220,
+          "by": "-darkness"
+        },
+        "warp": [
+          {
+            "value": "none",
+            "w": 3
+          },
+          {
+            "value": "bend",
+            "w": 1
+          }
+        ],
+        "warpAmount": [
+          0.2,
+          0.5
+        ],
+        "fm": [
+          0,
+          0.15
+        ],
+        "unison": [
+          {
+            "value": 1,
+            "w": 1
+          },
+          {
+            "value": 3,
+            "w": 2
+          },
+          {
+            "value": 5,
+            "w": 1
+          }
+        ],
+        "detune": [
+          1.5,
+          4
+        ],
+        "osc2": {
+          "chance": 0.5,
+          "tables": [
+            {
+              "value": "Basic",
+              "w": 1
+            },
+            {
+              "value": "Pulse",
+              "w": 1
+            }
+          ],
+          "transpose": [
+            {
+              "value": -12,
+              "w": 2
+            },
+            {
+              "value": 0,
+              "w": 1
+            }
+          ],
+          "level": [
+            0.35,
+            0.55
+          ]
+        }
+      },
+      "filter": {
+        "model": [
+          {
+            "value": "analog",
+            "w": 3
+          },
+          {
+            "value": "diode",
+            "w": 1
+          }
+        ],
+        "cutoff": {
+          "lo": 26,
+          "hi": 44,
+          "by": "-darkness"
+        },
+        "resonance": {
+          "lo": 0.2,
+          "hi": 0.6,
+          "by": "aggression"
+        },
+        "drive": {
+          "lo": 0,
+          "hi": 12,
+          "by": "aggression"
+        }
+      },
+      "wobble": {
+        "rates": [
+          {
+            "value": "1/4",
+            "w": 3
+          },
+          {
+            "value": "1/8",
+            "w": 3
+          },
+          {
+            "value": "1/2",
+            "w": 1
+          },
+          {
+            "value": "1/4T",
+            "w": 1
+          }
+        ],
+        "shapes": [
+          {
+            "value": "sine",
+            "w": 3
+          },
+          {
+            "value": "triangle",
+            "w": 1
+          }
+        ],
+        "cutoff": {
+          "lo": 0.55,
+          "hi": 0.8,
+          "by": "movement"
+        },
+        "wtpos": {
+          "lo": 0.1,
+          "hi": 0.4,
+          "by": "movement"
+        },
+        "smooth": [
+          -8,
+          -5
+        ]
+      },
+      "grit": {
+        "drive": [
+          {
+            "value": "soft",
+            "w": 3
+          },
+          {
+            "value": "hard",
+            "w": 1
+          }
+        ],
+        "amount": {
+          "lo": 4,
+          "hi": 16,
+          "by": "aggression"
+        },
+        "ott": {
+          "lo": 0.35,
+          "hi": 0.7,
+          "by": "aggression"
+        }
+      },
+      "sub": {
+        "level": [
+          0.55,
+          0.75
+        ],
+        "octave": [
+          {
+            "value": 1,
+            "w": 3
+          },
+          {
+            "value": 0,
+            "w": 1
+          }
+        ],
+        "drive": [
+          0,
+          0.15
+        ]
+      },
+      "space": {
+        "delay": 0.25,
+        "reverb": 0.2
+      }
+    },
+    {
+      "id": "triplet",
+      "name": "Triplet Riddim",
+      "about": "the riddim triplet: a gated, driven growl on 1/8T, sometimes 1/16T",
+      "osc": {
+        "tables": [
+          {
+            "value": "Growl",
+            "w": 3
+          },
+          {
+            "value": "Tear",
+            "w": 2
+          },
+          {
+            "value": "Fold",
+            "w": 1
+          },
+          {
+            "value": "Croak",
+            "w": 1
+          }
+        ],
+        "frame": {
+          "lo": 80,
+          "hi": 230,
+          "by": "-darkness"
+        },
+        "warp": [
+          {
+            "value": "bend",
+            "w": 2
+          },
+          {
+            "value": "squeeze",
+            "w": 2
+          },
+          {
+            "value": "none",
+            "w": 1
+          }
+        ],
+        "warpAmount": {
+          "lo": 0.25,
+          "hi": 0.65,
+          "by": "aggression"
+        },
+        "fm": [
+          0,
+          0.25
+        ],
+        "unison": [
+          {
+            "value": 1,
+            "w": 2
+          },
+          {
+            "value": 2,
+            "w": 1
+          }
+        ],
+        "detune": [
+          1,
+          2.5
+        ]
+      },
+      "filter": {
+        "model": [
+          {
+            "value": "analog",
+            "w": 1
+          },
+          {
+            "value": "dirty",
+            "w": 2
+          }
+        ],
+        "cutoff": {
+          "lo": 55,
+          "hi": 85,
+          "by": "-darkness"
+        },
+        "resonance": {
+          "lo": 0.15,
+          "hi": 0.45,
+          "by": "aggression"
+        },
+        "drive": {
+          "lo": 4,
+          "hi": 16,
+          "by": "aggression"
+        }
+      },
+      "wobble": {
+        "rates": [
+          {
+            "value": "1/8T",
+            "w": 5
+          },
+          {
+            "value": "1/16T",
+            "w": 1
+          },
+          {
+            "value": "1/4T",
+            "w": 1
+          }
+        ],
+        "shapes": [
+          {
+            "value": "square",
+            "w": 2
+          },
+          {
+            "value": "ramp down",
+            "w": 2
+          },
+          {
+            "value": "stepped 4",
+            "w": 1
+          }
+        ],
+        "gate": {
+          "lo": 0.8,
+          "hi": 1,
+          "by": "movement"
+        },
+        "wtpos": {
+          "lo": 0.15,
+          "hi": 0.45,
+          "by": "movement"
+        },
+        "cutoff": {
+          "lo": 0.1,
+          "hi": 0.35,
+          "by": "movement"
+        },
+        "smooth": [
+          -9,
+          -6.5
+        ]
+      },
+      "grit": {
+        "drive": [
+          {
+            "value": "hard",
+            "w": 2
+          },
+          {
+            "value": "soft",
+            "w": 1
+          },
+          {
+            "value": "downsample",
+            "w": 1
+          }
+        ],
+        "amount": {
+          "lo": 8,
+          "hi": 22,
+          "by": "aggression"
+        },
+        "fold": {
+          "chance": 0.35,
+          "drive": {
+            "lo": 2,
+            "hi": 9,
+            "by": "aggression"
+          },
+          "mix": [
+            0.3,
+            0.7
+          ]
+        },
+        "ott": {
+          "lo": 0.5,
+          "hi": 0.9,
+          "by": "aggression"
+        }
+      },
+      "sub": {
+        "level": [
+          0.6,
+          0.8
+        ],
+        "octave": [
+          {
+            "value": 1,
+            "w": 1
+          }
+        ],
+        "drive": [
+          0,
+          0.2
+        ]
+      },
+      "space": {
+        "delay": 0.35,
+        "reverb": 0.15
+      }
+    },
+    {
+      "id": "yoi",
+      "name": "Yoi / Formant",
+      "about": "the talking wob: a vowel table and the formant filter, swept from O toward I by the wobble",
+      "osc": {
+        "tables": [
+          {
+            "value": "Yoi",
+            "w": 3
+          },
+          {
+            "value": "Vowel",
+            "w": 2
+          },
+          {
+            "value": "Hollow",
+            "w": 1
+          }
+        ],
+        "frame": [
+          40,
+          210
+        ],
+        "warp": [
+          {
+            "value": "formant",
+            "w": 2
+          },
+          {
+            "value": "none",
+            "w": 1
+          }
+        ],
+        "warpAmount": [
+          0.2,
+          0.55
+        ],
+        "fm": [
+          0,
+          0.1
+        ],
+        "unison": [
+          {
+            "value": 1,
+            "w": 2
+          },
+          {
+            "value": 3,
+            "w": 1
+          }
+        ],
+        "detune": [
+          1,
+          3
+        ]
+      },
+      "filter": {
+        "model": [
+          {
+            "value": "formant",
+            "w": 1
+          }
+        ],
+        "formantX": [
+          0.15,
+          0.45
+        ],
+        "formantY": [
+          0.3,
+          0.7
+        ],
+        "formantResonance": {
+          "lo": 0.55,
+          "hi": 0.85,
+          "by": "aggression"
+        },
+        "formantTranspose": {
+          "lo": -6,
+          "hi": 6,
+          "by": "-darkness"
+        }
+      },
+      "wobble": {
+        "rates": [
+          {
+            "value": "1/8",
+            "w": 3
+          },
+          {
+            "value": "1/8T",
+            "w": 2
+          },
+          {
+            "value": "1/4",
+            "w": 2
+          }
+        ],
+        "shapes": [
+          {
+            "value": "yoi",
+            "w": 4
+          }
+        ],
+        "vowel": {
+          "lo": 0.5,
+          "hi": 0.85,
+          "by": "movement"
+        },
+        "wtpos": {
+          "lo": 0.2,
+          "hi": 0.55,
+          "by": "movement"
+        },
+        "smooth": [
+          -8,
+          -5.5
+        ],
+        "gate": {
+          "lo": 0.35,
+          "hi": 0.65,
+          "by": "movement"
+        }
+      },
+      "grit": {
+        "drive": [
+          {
+            "value": "soft",
+            "w": 2
+          },
+          {
+            "value": "hard",
+            "w": 1
+          }
+        ],
+        "amount": {
+          "lo": 2,
+          "hi": 12,
+          "by": "aggression"
+        },
+        "ott": {
+          "lo": 0.4,
+          "hi": 0.8,
+          "by": "aggression"
+        }
+      },
+      "sub": {
+        "level": [
+          0.55,
+          0.75
+        ],
+        "octave": [
+          {
+            "value": 1,
+            "w": 1
+          }
+        ],
+        "drive": [
+          0,
+          0.1
+        ]
+      },
+      "space": {
+        "delay": 0.3,
+        "reverb": 0.25
+      }
+    },
+    {
+      "id": "metal",
+      "name": "Metallic Comb",
+      "about": "the metal riddim: a comb filter keyed to the note rings over a gritty table",
+      "osc": {
+        "tables": [
+          {
+            "value": "Metal",
+            "w": 2
+          },
+          {
+            "value": "Comb",
+            "w": 2
+          },
+          {
+            "value": "Harmonic",
+            "w": 1
+          },
+          {
+            "value": "Screech",
+            "w": 1
+          }
+        ],
+        "frame": [
+          30,
+          230
+        ],
+        "warp": [
+          {
+            "value": "sync",
+            "w": 1
+          },
+          {
+            "value": "squeeze",
+            "w": 1
+          },
+          {
+            "value": "none",
+            "w": 1
+          }
+        ],
+        "warpAmount": {
+          "lo": 0.15,
+          "hi": 0.5,
+          "by": "aggression"
+        },
+        "fm": [
+          0,
+          0.2
+        ],
+        "unison": [
+          {
+            "value": 1,
+            "w": 1
+          }
+        ],
+        "detune": [
+          1,
+          2
+        ]
+      },
+      "filter": {
+        "model": [
+          {
+            "value": "comb",
+            "w": 1
+          }
+        ],
+        "combStyle": [
+          {
+            "value": 0,
+            "w": 2
+          },
+          {
+            "value": 1,
+            "w": 1
+          },
+          {
+            "value": 3,
+            "w": 1
+          }
+        ],
+        "cutoff": {
+          "lo": 55,
+          "hi": 85,
+          "by": "-darkness"
+        },
+        "resonance": {
+          "lo": 0.35,
+          "hi": 0.7,
+          "by": "aggression"
+        },
+        "keytrack": [
+          0.8,
+          1
+        ]
+      },
+      "wobble": {
+        "rates": [
+          {
+            "value": "1/8",
+            "w": 2
+          },
+          {
+            "value": "1/8T",
+            "w": 2
+          },
+          {
+            "value": "1/16",
+            "w": 1
+          }
+        ],
+        "shapes": [
+          {
+            "value": "stepped 8",
+            "w": 2
+          },
+          {
+            "value": "square",
+            "w": 1
+          },
+          {
+            "value": "ramp down",
+            "w": 1
+          }
+        ],
+        "cutoff": {
+          "lo": 0.15,
+          "hi": 0.4,
+          "by": "movement"
+        },
+        "gate": {
+          "lo": 0.75,
+          "hi": 1,
+          "by": "movement"
+        },
+        "wtpos": {
+          "lo": 0.1,
+          "hi": 0.35,
+          "by": "movement"
+        },
+        "smooth": [
+          -9,
+          -7
+        ]
+      },
+      "grit": {
+        "drive": [
+          {
+            "value": "hard",
+            "w": 2
+          },
+          {
+            "value": "downsample",
+            "w": 1
+          }
+        ],
+        "amount": {
+          "lo": 6,
+          "hi": 18,
+          "by": "aggression"
+        },
+        "crush": {
+          "chance": 0.25,
+          "bits": [
+            8,
+            12
+          ]
+        },
+        "ott": {
+          "lo": 0.5,
+          "hi": 0.85,
+          "by": "aggression"
+        }
+      },
+      "sub": {
+        "level": [
+          0.6,
+          0.8
+        ],
+        "octave": [
+          {
+            "value": 1,
+            "w": 1
+          }
+        ],
+        "drive": [
+          0,
+          0.15
+        ]
+      },
+      "space": {
+        "delay": 0.25,
+        "reverb": 0.2
+      }
+    },
+    {
+      "id": "fm",
+      "name": "FM Growl",
+      "about": "the FM growl: osc 2 modulates osc 1, and the wobble pushes the FM depth",
+      "osc": {
+        "tables": [
+          {
+            "value": "Basic",
+            "w": 2
+          },
+          {
+            "value": "Growl",
+            "w": 1
+          },
+          {
+            "value": "FM",
+            "w": 2
+          }
+        ],
+        "frame": [
+          20,
+          180
+        ],
+        "warp": [
+          {
+            "value": "none",
+            "w": 2
+          },
+          {
+            "value": "bend",
+            "w": 1
+          }
+        ],
+        "warpAmount": [
+          0.1,
+          0.4
+        ],
+        "fm": {
+          "lo": 0.25,
+          "hi": 0.6,
+          "by": "aggression"
+        },
+        "unison": [
+          {
+            "value": 1,
+            "w": 2
+          },
+          {
+            "value": 2,
+            "w": 1
+          }
+        ],
+        "detune": [
+          1,
+          2.5
+        ],
+        "osc2": {
+          "chance": 1,
+          "modulator": true,
+          "tables": [
+            {
+              "value": "Basic",
+              "w": 1
+            },
+            {
+              "value": "Sine",
+              "w": 2
+            }
+          ],
+          "transpose": [
+            {
+              "value": 12,
+              "w": 2
+            },
+            {
+              "value": 0,
+              "w": 1
+            },
+            {
+              "value": 7,
+              "w": 1
+            }
+          ],
+          "level": [
+            0.15,
+            0.3
+          ]
+        }
+      },
+      "filter": {
+        "model": [
+          {
+            "value": "analog",
+            "w": 2
+          },
+          {
+            "value": "digital",
+            "w": 1
+          }
+        ],
+        "cutoff": {
+          "lo": 38,
+          "hi": 58,
+          "by": "-darkness"
+        },
+        "resonance": {
+          "lo": 0.1,
+          "hi": 0.4,
+          "by": "aggression"
+        },
+        "drive": {
+          "lo": 0,
+          "hi": 10,
+          "by": "aggression"
+        }
+      },
+      "wobble": {
+        "rates": [
+          {
+            "value": "1/8",
+            "w": 3
+          },
+          {
+            "value": "1/8T",
+            "w": 2
+          },
+          {
+            "value": "1/4",
+            "w": 1
+          }
+        ],
+        "shapes": [
+          {
+            "value": "ramp down",
+            "w": 2
+          },
+          {
+            "value": "sine",
+            "w": 1
+          },
+          {
+            "value": "stepped 4",
+            "w": 1
+          }
+        ],
+        "fm": {
+          "lo": 0.3,
+          "hi": 0.7,
+          "by": "movement"
+        },
+        "cutoff": {
+          "lo": 0.35,
+          "hi": 0.6,
+          "by": "movement"
+        },
+        "smooth": [
+          -8,
+          -6
+        ],
+        "gate": {
+          "lo": 0.35,
+          "hi": 0.65,
+          "by": "movement"
+        }
+      },
+      "grit": {
+        "drive": [
+          {
+            "value": "soft",
+            "w": 2
+          },
+          {
+            "value": "sine fold",
+            "w": 1
+          }
+        ],
+        "amount": {
+          "lo": 3,
+          "hi": 14,
+          "by": "aggression"
+        },
+        "ott": {
+          "lo": 0.45,
+          "hi": 0.85,
+          "by": "aggression"
+        }
+      },
+      "sub": {
+        "level": [
+          0.55,
+          0.75
+        ],
+        "octave": [
+          {
+            "value": 1,
+            "w": 1
+          }
+        ],
+        "drive": [
+          0,
+          0.15
+        ]
+      },
+      "space": {
+        "delay": 0.25,
+        "reverb": 0.2
+      }
+    },
+    {
+      "id": "square",
+      "name": "Square Riddim",
+      "about": "the hard square riddim: a pulse table, square-gated, driven hard",
+      "osc": {
+        "tables": [
+          {
+            "value": "Pulse",
+            "w": 3
+          },
+          {
+            "value": "Steps",
+            "w": 1
+          },
+          {
+            "value": "Basic",
+            "w": 1
+          }
+        ],
+        "frame": {
+          "lo": 120,
+          "hi": 255,
+          "by": "aggression"
+        },
+        "warp": [
+          {
+            "value": "pulse",
+            "w": 2
+          },
+          {
+            "value": "none",
+            "w": 1
+          }
+        ],
+        "warpAmount": [
+          0.2,
+          0.6
+        ],
+        "fm": [
+          0,
+          0.1
+        ],
+        "unison": [
+          {
+            "value": 1,
+            "w": 3
+          },
+          {
+            "value": 2,
+            "w": 1
+          }
+        ],
+        "detune": [
+          0.5,
+          2
+        ]
+      },
+      "filter": {
+        "model": [
+          {
+            "value": "analog",
+            "w": 1
+          },
+          {
+            "value": "dirty",
+            "w": 1
+          }
+        ],
+        "cutoff": {
+          "lo": 60,
+          "hi": 95,
+          "by": "-darkness"
+        },
+        "resonance": {
+          "lo": 0.1,
+          "hi": 0.35,
+          "by": "aggression"
+        },
+        "drive": {
+          "lo": 4,
+          "hi": 18,
+          "by": "aggression"
+        }
+      },
+      "wobble": {
+        "rates": [
+          {
+            "value": "1/8T",
+            "w": 3
+          },
+          {
+            "value": "1/8",
+            "w": 2
+          },
+          {
+            "value": "1/16",
+            "w": 1
+          }
+        ],
+        "shapes": [
+          {
+            "value": "square",
+            "w": 4
+          },
+          {
+            "value": "stepped 4",
+            "w": 1
+          }
+        ],
+        "gate": {
+          "lo": 0.85,
+          "hi": 1,
+          "by": "movement"
+        },
+        "warp": {
+          "lo": 0.1,
+          "hi": 0.4,
+          "by": "movement"
+        },
+        "smooth": [
+          -10,
+          -8
+        ]
+      },
+      "grit": {
+        "drive": [
+          {
+            "value": "hard",
+            "w": 3
+          },
+          {
+            "value": "soft",
+            "w": 1
+          }
+        ],
+        "amount": {
+          "lo": 10,
+          "hi": 24,
+          "by": "aggression"
+        },
+        "fold": {
+          "chance": 0.2,
+          "drive": {
+            "lo": 1,
+            "hi": 6,
+            "by": "aggression"
+          },
+          "mix": [
+            0.2,
+            0.5
+          ]
+        },
+        "ott": {
+          "lo": 0.55,
+          "hi": 0.95,
+          "by": "aggression"
+        }
+      },
+      "sub": {
+        "level": [
+          0.6,
+          0.8
+        ],
+        "octave": [
+          {
+            "value": 1,
+            "w": 1
+          }
+        ],
+        "drive": [
+          0.05,
+          0.25
+        ]
+      },
+      "space": {
+        "delay": 0.2,
+        "reverb": 0.1
+      }
+    },
+    {
+      "id": "minimal",
+      "name": "Minimal",
+      "about": "minimal riddim: one dry, clean voice, a lot of space between the hits",
+      "osc": {
+        "tables": [
+          {
+            "value": "Basic",
+            "w": 2
+          },
+          {
+            "value": "Hollow",
+            "w": 1
+          },
+          {
+            "value": "Wub",
+            "w": 1
+          }
+        ],
+        "frame": {
+          "lo": 30,
+          "hi": 160,
+          "by": "-darkness"
+        },
+        "warp": [
+          {
+            "value": "none",
+            "w": 3
+          },
+          {
+            "value": "bend",
+            "w": 1
+          }
+        ],
+        "warpAmount": [
+          0.1,
+          0.3
+        ],
+        "fm": [
+          0,
+          0.05
+        ],
+        "unison": [
+          {
+            "value": 1,
+            "w": 1
+          }
+        ],
+        "detune": [
+          0,
+          1
+        ]
+      },
+      "filter": {
+        "model": [
+          {
+            "value": "analog",
+            "w": 1
+          }
+        ],
+        "cutoff": {
+          "lo": 35,
+          "hi": 60,
+          "by": "-darkness"
+        },
+        "resonance": {
+          "lo": 0.1,
+          "hi": 0.35,
+          "by": "aggression"
+        },
+        "drive": [
+          0,
+          4
+        ]
+      },
+      "wobble": {
+        "rates": [
+          {
+            "value": "1/8T",
+            "w": 2
+          },
+          {
+            "value": "1/4",
+            "w": 2
+          },
+          {
+            "value": "1/8",
+            "w": 2
+          }
+        ],
+        "shapes": [
+          {
+            "value": "square",
+            "w": 2
+          },
+          {
+            "value": "ramp down",
+            "w": 1
+          }
+        ],
+        "gate": {
+          "lo": 0.9,
+          "hi": 1,
+          "by": "movement"
+        },
+        "cutoff": {
+          "lo": 0.1,
+          "hi": 0.3,
+          "by": "movement"
+        },
+        "smooth": [
+          -9,
+          -7
+        ]
+      },
+      "grit": {
+        "drive": [
+          {
+            "value": "soft",
+            "w": 1
+          }
+        ],
+        "amount": {
+          "lo": 0,
+          "hi": 8,
+          "by": "aggression"
+        },
+        "ott": {
+          "lo": 0.25,
+          "hi": 0.55,
+          "by": "aggression"
+        }
+      },
+      "sub": {
+        "level": [
+          0.65,
+          0.85
+        ],
+        "octave": [
+          {
+            "value": 1,
+            "w": 1
+          }
+        ],
+        "drive": [
+          0,
+          0.1
+        ]
+      },
+      "space": {
+        "delay": 0.1,
+        "reverb": 0.05
+      }
+    }
+  ]
+}
