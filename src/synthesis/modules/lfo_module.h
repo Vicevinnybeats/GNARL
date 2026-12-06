@@ -14,12 +14,15 @@
  * along with vital.  If not, see <http://www.gnu.org/licenses/>.
  *
  * Modified by Gnarl Audio, 2026: WobbleRate and WobbleModule
- * added (the riddim wobble macro, docs/design/phase2-01-wobble.md).
+ * added (the riddim wobble macro, docs/design/phase2-01-wobble.md);
+ * the full rate list, retrigger, Wobble Amount and the mod wheel rate
+ * (docs/design/riddim-01-wobble.md).
  */
 
 #pragma once
 
 #include "synth_module.h"
+#include "operators.h"
 
 class LineGenerator;
 
@@ -67,6 +70,10 @@ namespace vital {
       enum {
         kRate,
         kBeatsPerSecond,
+        kTempo,
+        kWheelTempo,
+        kModWheel,
+        kReset,
         kNumInputs
       };
 
@@ -76,12 +83,40 @@ namespace vital {
       static constexpr int kNumRates = 4;
       static constexpr mono_float kCyclesPerBeat[kNumRates] = { 1.0f, 2.0f, 3.0f, 4.0f };
 
-      WobbleRate() : Processor(kNumInputs, 1, true) { }
+      // Cycles per beat for each wobble_tempo / wobble_wheel_tempo index, in
+      // step with strings::kWobbleTempoNames. Index 0 is not a rate: for
+      // wobble_tempo it defers to wobble_rate, for the wheel it is off.
+      // Triplet = 3/2 of the straight value, dotted = 2/3. APPEND ONLY.
+      static constexpr int kNumTempos = 15;
+      static constexpr mono_float kTempoCyclesPerBeat[kNumTempos] = {
+        0.0f,
+        0.25f, 1.0f / 3.0f, 0.5f, 2.0f / 3.0f, 0.75f, 1.0f, 4.0f / 3.0f, 1.5f,
+        2.0f, 8.0f / 3.0f, 3.0f, 4.0f, 6.0f, 8.0f
+      };
+
+      WobbleRate() : Processor(kNumInputs, 1, true), wheel_latched_(0.0f) { }
       virtual Processor* clone() const override { return new WobbleRate(*this); }
       void process(int num_samples) override;
 
     private:
+      // Per voice: 1 where the mod wheel was at or above half as the note
+      // started. Note-rate: read only on a note's trigger.
+      poly_float wheel_latched_;
+
       JUCE_LEAK_DETECTOR(WobbleRate)
+  };
+
+  // GNARL: wobble_retrigger (0 Grid, 1 Note) as SynthLfo's sync type.
+  // Block-rate.
+  class WobbleSyncType : public Processor {
+    public:
+      WobbleSyncType() : Processor(1, 1, true) { }
+      virtual Processor* clone() const override { return new WobbleSyncType(*this); }
+      bool hasState() const override { return false; }
+      void process(int num_samples) override;
+
+    private:
+      JUCE_LEAK_DETECTOR(WobbleSyncType)
   };
 
   // GNARL: a tempo-synced LFO whose phase is taken from the host transport,
@@ -92,6 +127,7 @@ namespace vital {
       enum {
         kNoteTrigger,
         kNoteCount,
+        kModWheel,
         kNumInputs
       };
 
@@ -119,6 +155,8 @@ namespace vital {
 
     protected:
       SynthLfo* lfo_;
+      // wobble_amount, applied to the LFO's value on its way out.
+      SmoothMultiply* amount_;
       const Output* beats_per_second_;
 
       JUCE_LEAK_DETECTOR(WobbleModule)

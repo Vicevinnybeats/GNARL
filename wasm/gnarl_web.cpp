@@ -18,6 +18,7 @@
 #include <emscripten/emscripten.h>
 
 #include "json/json.h"
+#include "gnarl_migrations.h"
 #include "line_generator.h"
 #include "load_save.h"
 #include "modulation_connection_processor.h"
@@ -282,6 +283,7 @@ namespace {
     json& settings = data["settings"];
     if (compared < 0 || settings.count("sub_octave"))
       return 3;
+    gnarl::applyLegacyDefaults(settings);
 
     engine->allSoundsOff();
     for (Control& control : controls) {

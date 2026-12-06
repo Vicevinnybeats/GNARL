@@ -476,6 +476,10 @@ void WebPanel::loadFactory(const var& event) {
   }
 
   synth_.loadInitPreset();
+  // A starting sound is a list of settings over the init patch, written
+  // before the wobble restarted on each note: it keeps the grid unless it
+  // says otherwise (gnarl_migrations.h).
+  synth_.valueChangedInternal("wobble_retrigger", 0.0f);
   if (DynamicObject* settings = event["settings"].getDynamicObject()) {
     vital::control_map& controls = synth_.getControls();
     for (const NamedValueSet::NamedValue& setting : settings->getProperties()) {

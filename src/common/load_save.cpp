@@ -15,6 +15,7 @@
  */
 
 #include "load_save.h"
+#include "gnarl_migrations.h"
 #include "modulation_connection_processor.h"
 #include "sound_engine.h"
 #include "midi_manager.h"
@@ -1065,6 +1066,7 @@ bool LoadSave::jsonToState(SynthBase* synth, std::map<std::string, String>& save
     data = updateFromOldVersion(data);
   
   json settings = data["settings"];
+  gnarl::applyLegacyDefaults(settings);
   json modulations = settings["modulations"];
   json sample = settings["sample"];
   json wavetables = settings["wavetables"];

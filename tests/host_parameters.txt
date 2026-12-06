@@ -799,3 +799,7 @@
 798	54678	Wobble Phase
 799	54679	Wobble Smooth
 800	55352	Delay Steps
+801	55353	Wobble Amount
+802	55354	Wobble Retrigger
+803	55355	Wobble Tempo
+804	55356	Wobble Wheel Tempo

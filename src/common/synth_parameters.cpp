@@ -434,6 +434,28 @@ namespace vital {
     // gives. 16 steps of 1/16 is one bar. The free-time (ms) mode ignores it.
     { "delay_steps", 0x01000C, 1.0, 16.0, 1.0, 0.0, 1.0,
       ValueDetails::kIndexed, false, "", "Delay Steps", nullptr },
+
+    // GNARL: the riddim wobble (docs/design/riddim-01-wobble.md).
+    // 0x01000D sorts after the delay's steps.
+    // wobble_tempo: the full rate list, 1/1 to 1/32 with triplets and dotted.
+    //   0 defers to wobble_rate, so every older patch keeps its rate.
+    // wobble_retrigger: Note restarts the wobble at wobble_phase on every
+    //   note; Grid locks it to the transport, as the wobble always did. Note
+    //   is the default for NEW patches; a patch saved without this name is
+    //   loaded as Grid (gnarl_migrations.h), so it plays exactly as before.
+    // wobble_amount: the Wobble Amount macro, scaling every route at once
+    //   (each route keeps its own depth). 1 is the wobble as it was.
+    // wobble_wheel_tempo: the rate a note gets when the mod wheel is at or
+    //   above half as it starts - latched per note, so a rate never changes
+    //   mid-note. 0 is off.
+    { "wobble_tempo", 0x01000D, 0.0, 14.0, 0.0, 0.0, 1.0,
+      ValueDetails::kIndexed, false, "", "Wobble Tempo", strings::kWobbleTempoNames },
+    { "wobble_retrigger", 0x01000D, 0.0, 1.0, 1.0, 0.0, 1.0,
+      ValueDetails::kIndexed, false, "", "Wobble Retrigger", strings::kWobbleRetriggerNames },
+    { "wobble_amount", 0x01000D, 0.0, 1.0, 1.0, 0.0, 100.0,
+      ValueDetails::kLinear, false, "%", "Wobble Amount", nullptr },
+    { "wobble_wheel_tempo", 0x01000D, 0.0, 14.0, 0.0, 0.0, 1.0,
+      ValueDetails::kIndexed, false, "", "Wobble Wheel Tempo", strings::kWobbleWheelTempoNames },
   };
 
   const ValueDetails ValueDetailsLookup::env_parameter_list[] = {

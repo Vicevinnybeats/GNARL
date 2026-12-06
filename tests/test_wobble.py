@@ -136,6 +136,19 @@ def modulation_peak(x, sr):
     return f[band][np.argmax(spec[band])]
 
 
+def slow_rate(x, sr):
+    # A wobble slower than modulation_peak's 0.5 Hz band: the same spectral
+    # peak over 15 s, from 0.1 Hz. (An autocorrelation estimate was tried
+    # first and read 1/2D 2% slow while the spectrum read it right.)
+    env, fps = envelope(x, sr, 0.5, 15.5)
+    env = env - env.mean()
+    n = 1 << 18
+    spec = np.abs(np.fft.rfft(env * blackman_harris(len(env)), n))
+    f = np.fft.rfftfreq(n, 1 / fps)
+    band = (f > 0.1) & (f < 3)
+    return f[band][np.argmax(spec[band])]
+
+
 def main():
     base = init_preset()
     wobble = dict(env_1_attack=0, env_1_sustain=1, filter_1_on=1, filter_1_cutoff=40, osc_1_random_phase=0)
@@ -162,7 +175,9 @@ def main():
 
     # 4. transport lock, with a negative control
     period = 60 / 140                                  # 1/4 at 140 BPM: one beat
-    locked = patch(base, 'lock', wobble_amount_cutoff=0.6, wobble_rate=0, **wobble)
+    # Grid (wobble_retrigger 0) is the transport lock every patch before the
+    # riddim wobble had; a new patch restarts on each note (section 9).
+    locked = patch(base, 'lock', wobble_amount_cutoff=0.6, wobble_rate=0, wobble_retrigger=0, **wobble)
     a, sr = render(locked, os.path.join(TMP, 'lock0.wav'), 3)
     b, _ = render(locked, os.path.join(TMP, 'lockhalf.wav'), 3, start=period / 2)
     lag = envelope_lag(a, b, sr, period)
@@ -174,8 +189,22 @@ def main():
     lag = envelope_lag(a, b, sr, period)
     check(min(lag, 1 - lag) < 0.03, f'negative control: note-triggered LFO shifted {lag:.3f} periods (expect 0)')
 
+    # 4b. Note mode: the wobble restarts on the note, wherever the bar is
+    note = patch(base, 'note', wobble_amount_cutoff=0.6, wobble_rate=0, wobble_retrigger=1, **wobble)
+    a, _ = render(note, os.path.join(TMP, 'note0.wav'), 3)
+    b, _ = render(note, os.path.join(TMP, 'notehalf.wav'), 3, start=period / 2)
+    lag = envelope_lag(a, b, sr, period)
+    check(min(lag, 1 - lag) < 0.03, f'retrigger Note: note started half a beat later -> wobble shifted {lag:.3f} periods (expect 0)')
+    # ...and its PHASE knob moves where on the cycle each note starts
+    quarter = patch(base, 'note_ph', wobble_amount_cutoff=0.6, wobble_rate=0, wobble_retrigger=1,
+                    wobble_phase=0.25, **wobble)
+    b, _ = render(quarter, os.path.join(TMP, 'note_ph.wav'), 3)
+    lag = envelope_lag(a, b, sr, period)
+    check(min(abs(lag - 0.75), abs(lag - 0.25)) < 0.03, f'retrigger Note, phase 90 deg: shifted {lag:.3f} periods (expect 0.25)')
+
     # 5. a depth is exactly a matrix connection
     route = patch(base, 'route', wobble_amount_cutoff=0.6, wobble_rate=2, **wobble)
+    route_cutoff = route
     matrix = patch(base, 'matrix', wobble_rate=2, modulation=('wobble', 'filter_1_cutoff', 0.6), **wobble)
     for block in (32, 128):
         x, _ = render(route, os.path.join(TMP, f'route{block}.wav'), 3, block=block)
@@ -248,6 +277,46 @@ def main():
     n = min(len(still), len(moved))
     change = 20 * np.log10(np.sqrt(np.mean((moved[:n] - still[:n]) ** 2)) / np.sqrt(np.mean(still[:n] ** 2)))
     check(change > -20, f'FM depth 0.6 changes the sound by {change:.1f} dB against depth 0')
+
+    # 13. The riddim wobble (docs/design/riddim-01-wobble.md).
+    # wobble_tempo: every rate of the full list, slow ones over more bars so
+    # the modulation spectrum resolves them. Index 0 defers to wobble_rate.
+    tempos = [('1/1', 0.25), ('1/2D', 1 / 3), ('1/2', 0.5), ('1/4D', 2 / 3), ('1/2T', 0.75),
+              ('1/4', 1), ('1/8D', 4 / 3), ('1/4T', 1.5), ('1/8', 2), ('1/16D', 8 / 3),
+              ('1/8T', 3), ('1/16', 4), ('1/16T', 6), ('1/32', 8)]
+    for index, (label, cycles) in enumerate(tempos, start=1):
+        seconds = 16 if cycles < 1 else 8
+        x, sr = render(patch(base, f'tempo{index}', wobble_amount_cutoff=0.6, wobble_rate=3,
+                             wobble_tempo=index, **wobble), os.path.join(TMP, f'tempo{index}.wav'), seconds)
+        expect = 140 / 60 * cycles
+        got = modulation_peak(x, sr) if seconds == 8 else slow_rate(x, sr)
+        check(abs(got - expect) / expect < 0.02, f'tempo {label:5} at 140 BPM: {got:.3f} Hz, expected {expect:.3f}')
+
+    # the mod wheel picks the wheel rate for a note that starts with it up
+    wheel = dict(wobble_amount_cutoff=0.6, wobble_rate=0, wobble_wheel_tempo=11, **wobble)
+    for value, cycles, label in ((0.0, 1, 'down: 1/4'), (1.0, 3, 'up: 1/8T')):
+        x, sr = render(patch(base, f'wheel{int(value)}', mod_wheel=value, **wheel),
+                       os.path.join(TMP, f'wheel{int(value)}.wav'), 8)
+        got, expect = modulation_peak(x, sr), 140 / 60 * cycles
+        check(abs(got - expect) / expect < 0.01, f'mod wheel {label}: {got:.3f} Hz, expected {expect:.3f}')
+
+    # Wobble Amount: 1 is the wobble as it was, bit for bit; 0.5 halves every
+    # route (0.6 at half = 0.3), at either block size.
+    full = patch(base, 'amt1', wobble_amount_cutoff=0.6, wobble_rate=2, wobble_amount=1, **wobble)
+    a, _ = render(full, os.path.join(TMP, 'amt1.wav'), 3)
+    b, _ = render(route_cutoff, os.path.join(TMP, 'amt_ref.wav'), 3)
+    check(np.array_equal(a, b), 'Wobble Amount 100% is bit-identical to the wobble without it')
+    for block in (32, 128):
+        half = patch(base, 'amthalf', wobble_amount_cutoff=0.6, wobble_rate=2, wobble_amount=0.5, **wobble)
+        third = patch(base, 'amtdepth', wobble_amount_cutoff=0.3, wobble_rate=2, **wobble)
+        x, _ = render(half, os.path.join(TMP, f'amthalf{block}.wav'), 3, block=block)
+        y, _ = render(third, os.path.join(TMP, f'amtdepth{block}.wav'), 3, block=block)
+        db = 20 * np.log10(np.abs(x - y).max() / np.abs(y).max() + 1e-30)
+        check(db < -90, f'block {block}: Amount 50% x depth 0.6 = depth 0.3 ({db:.1f} dB)')
+    zero_amt, _ = render(patch(base, 'amt0', wobble_amount_cutoff=0.6, wobble_rate=2, wobble_amount=0, **wobble),
+                         os.path.join(TMP, 'amt0.wav'), 3)
+    zero_depth, _ = render(patch(base, 'amtd0', wobble_rate=2, **wobble), os.path.join(TMP, 'amtd0.wav'), 3)
+    check(np.array_equal(zero_amt, zero_depth), 'Wobble Amount 0% is bit-identical to depth 0')
 
     print(f'\n{len(FAILS)} failure(s)')
     return len(FAILS)

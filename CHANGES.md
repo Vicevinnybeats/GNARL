@@ -751,3 +751,18 @@ the merge commit forward: `git log 7651809..`.
   loads.
 - Right-click and FL Studio's keys work even when the plugin's bridge
   arrives after the page has started (ui/src/main.ts).
+
+## 2026-12-06 - Riddim wobble (riddim system, phase 1)
+
+- Four appended host parameters (0x01000D, after `delay_steps`):
+  `wobble_tempo` (1/1 to 1/32 with triplets and dotted; 0 defers to
+  `wobble_rate`), `wobble_retrigger` (Note / Grid), `wobble_amount` (the
+  Wobble Amount macro, scaling every route at once) and
+  `wobble_wheel_tempo` (the rate a note gets when the mod wheel is up as it
+  starts, latched per note).
+- A new patch's wobble restarts on each note. A patch saved without
+  `wobble_retrigger` loads as Grid, so every older patch plays as it did
+  (`src/common/gnarl_migrations.h`, used by the plugin, the renderer and the
+  browser engine); all 47 committed patches render byte-identical.
+- `tests/test_wobble.py` covers every rate, retrigger with its phase knob,
+  the wheel's rate and the amount (bit-identical at 100%).

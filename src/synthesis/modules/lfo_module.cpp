@@ -70,31 +70,58 @@ namespace vital {
   }
 
   constexpr mono_float WobbleRate::kCyclesPerBeat[WobbleRate::kNumRates];
+  constexpr mono_float WobbleRate::kTempoCyclesPerBeat[WobbleRate::kNumTempos];
+
+  namespace {
+    // A table index from an indexed parameter. utils::toInt ROUNDS TO
+    // NEAREST-EVEN (it is the SSE/NEON conversion), it does not truncate - so
+    // the obvious `toInt(rate + 0.5f)` turns 1 into 2 and 3 into 4, and the
+    // first build read past the end of the table that way (1/8 measured at
+    // 7.0 Hz). The parameter is an integer, so rounding it is already right;
+    // the index is clamped AFTER conversion as well, because the table read
+    // must be in bounds whatever arrives.
+    force_inline int laneIndex(poly_int index, int lane, int size) {
+      return std::min(std::max(static_cast<int>(index[lane]), 0), size - 1);
+    }
+  }
 
   void WobbleRate::process(int num_samples) {
-    // utils::toInt ROUNDS TO NEAREST-EVEN (it is the SSE/NEON conversion), it
-    // does not truncate - so the obvious `toInt(rate + 0.5f)` turns 1 into 2
-    // and 3 into 4, and index 4 reads past the end of the table. That is not
-    // hypothetical: it is what the first build did, and the rate test measured
-    // 1/8 at 7.0 Hz and 1/16 at 17.5 Hz, a number from outside the table.
-    // The parameter is an integer, so rounding it is already right; the index
-    // is clamped AFTER conversion as well, because the table read must be in
-    // bounds whatever arrives.
-    poly_float rate = utils::clamp(input(kRate)->at(0), 0.0f, kNumRates - 1);
-    poly_int index = utils::toInt(rate);
+    poly_int rate = utils::toInt(utils::clamp(input(kRate)->at(0), 0.0f, kNumRates - 1));
+    poly_int tempo = utils::toInt(utils::clamp(input(kTempo)->at(0), 0.0f, kNumTempos - 1));
+    poly_int wheel_tempo = utils::toInt(utils::clamp(input(kWheelTempo)->at(0), 0.0f, kNumTempos - 1));
+
+    // The wheel is read when a note starts and held for the note.
+    poly_mask reset = getResetMask(kReset);
+    poly_float wheel_on = utils::maskLoad(poly_float(0.0f), poly_float(1.0f),
+                                          poly_float::greaterThanOrEqual(input(kModWheel)->at(0), 0.5f));
+    wheel_latched_ = utils::maskLoad(wheel_latched_, wheel_on, reset);
+
     poly_float cycles_per_beat = 0.0f;
     for (int i = 0; i < poly_float::kSize; ++i) {
-      int lane = std::min(std::max(static_cast<int>(index[i]), 0), kNumRates - 1);
-      cycles_per_beat.set(i, kCyclesPerBeat[lane]);
+      int wheel_index = laneIndex(wheel_tempo, i, kNumTempos);
+      int tempo_index = laneIndex(tempo, i, kNumTempos);
+      mono_float cycles = kCyclesPerBeat[laneIndex(rate, i, kNumRates)];
+      if (wheel_index > 0 && wheel_latched_[i] > 0.5f)
+        cycles = kTempoCyclesPerBeat[wheel_index];
+      else if (tempo_index > 0)
+        cycles = kTempoCyclesPerBeat[tempo_index];
+      cycles_per_beat.set(i, cycles);
     }
 
     output()->buffer[0] = cycles_per_beat * input(kBeatsPerSecond)->at(0);
+  }
+
+  void WobbleSyncType::process(int num_samples) {
+    poly_mask note = poly_float::greaterThan(input(0)->at(0), 0.5f);
+    output()->buffer[0] = utils::maskLoad(poly_float(SynthLfo::kSync), poly_float(SynthLfo::kTrigger), note);
   }
 
   WobbleModule::WobbleModule(LineGenerator* line_generator, const Output* beats_per_second) :
       SynthModule(kNumInputs, kNumOutputs), beats_per_second_(beats_per_second) {
     lfo_ = new SynthLfo(line_generator);
     addProcessor(lfo_);
+    amount_ = new SmoothMultiply();
+    addProcessor(amount_);
 
     setControlRate(true);
   }
@@ -102,10 +129,24 @@ namespace vital {
   void WobbleModule::init() {
     Value* rate = createBaseControl("wobble_rate");
 
+    Value* tempo = createBaseControl("wobble_tempo");
+    Value* wheel_tempo = createBaseControl("wobble_wheel_tempo");
+    Value* retrigger = createBaseControl("wobble_retrigger");
+    // wobble_amount: block-rate, smoothed across the block by amount_.
+    Output* amount = createPolyModControl("wobble_amount");
+
     WobbleRate* frequency = new WobbleRate();
     frequency->plug(rate, WobbleRate::kRate);
     frequency->plug(beats_per_second_, WobbleRate::kBeatsPerSecond);
+    frequency->plug(tempo, WobbleRate::kTempo);
+    frequency->plug(wheel_tempo, WobbleRate::kWheelTempo);
+    frequency->useInput(input(kModWheel), WobbleRate::kModWheel);
+    frequency->useInput(input(kNoteTrigger), WobbleRate::kReset);
     addProcessor(frequency);
+
+    WobbleSyncType* sync_type = new WobbleSyncType();
+    sync_type->plug(retrigger);
+    addProcessor(sync_type);
 
     // Fixed, not parameters: fade-in, delay and per-channel phase have no use
     // on a transport-locked wobble, and every parameter added is one more
@@ -128,17 +169,20 @@ namespace vital {
     cr::Value* fade = new cr::Value(0.0f);
     cr::Value* delay = new cr::Value(0.0f);
     cr::Value* stereo_phase = new cr::Value(0.0f);
-    cr::Value* sync_type = new cr::Value(SynthLfo::kSync);
     cr::Value* smooth_mode = new cr::Value(1.0f);
     for (Processor* constant : { (Processor*)fade, (Processor*)delay,
-                                 (Processor*)stereo_phase, (Processor*)sync_type,
-                                 (Processor*)smooth_mode })
+                                 (Processor*)stereo_phase, (Processor*)smooth_mode })
       addIdleProcessor(constant);
 
     lfo_->useInput(input(kNoteTrigger), SynthLfo::kNoteTrigger);
     lfo_->useInput(input(kNoteCount), SynthLfo::kNoteCount);
 
-    lfo_->useOutput(output(kValue), SynthLfo::kValue);
+    // The LFO's value goes out through wobble_amount. Snapped, not ramped, at
+    // a note's start, so amount 1 passes the LFO through bit for bit.
+    amount_->plug(lfo_->output(SynthLfo::kValue), SmoothMultiply::kAudioRate);
+    amount_->plug(amount, SmoothMultiply::kControlRate);
+    amount_->useInput(input(kNoteTrigger), SmoothMultiply::kReset);
+    amount_->useOutput(output(kValue));
     lfo_->useOutput(output(kOscPhase), SynthLfo::kOscPhase);
     lfo_->useOutput(output(kOscFrequency), SynthLfo::kOscFrequency);
     lfo_->plug(frequency, SynthLfo::kFrequency);
@@ -160,6 +204,7 @@ namespace vital {
   void WobbleModule::setControlRate(bool control_rate) {
     Processor::setControlRate(control_rate);
     lfo_->setControlRate(control_rate);
+    amount_->setControlRate(control_rate);
   }
 
 } // namespace vital

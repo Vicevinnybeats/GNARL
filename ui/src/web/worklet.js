@@ -135,6 +135,10 @@ class GnarlProcessor extends AudioWorkletProcessor {
           break;
         }
         engine.reset();
+        // Written before the wobble restarted on each note: the grid, unless
+        // the settings say otherwise (src/common/gnarl_migrations.h).
+        const retrigger = engine.index('wobble_retrigger');
+        if (retrigger >= 0) engine.setValue(retrigger, 0);
         for (const [name, value] of Object.entries(message.settings ?? {})) {
           const index = engine.index(name);
           if (index >= 0) engine.setValue(index, value);

@@ -34,6 +34,27 @@ namespace strings {
     "1/16"
   };
 
+  // GNARL: wobble_tempo, the full rate list, slowest first so a knob or a
+  // macro sweeps it in order of speed. Index 0 defers to wobble_rate, which
+  // is what every patch from before this list meant. APPEND ONLY, in step
+  // with WobbleRate::kTempoCyclesPerBeat - a preset stores the index.
+  const std::string kWobbleTempoNames[] = {
+    "Rate", "1/1", "1/2D", "1/2", "1/4D", "1/2T", "1/4", "1/8D", "1/4T",
+    "1/8", "1/16D", "1/8T", "1/16", "1/16T", "1/32"
+  };
+
+  // GNARL: wobble_wheel_tempo - the same list, index 0 is off.
+  const std::string kWobbleWheelTempoNames[] = {
+    "Off", "1/1", "1/2D", "1/2", "1/4D", "1/2T", "1/4", "1/8D", "1/4T",
+    "1/8", "1/16D", "1/8T", "1/16", "1/16T", "1/32"
+  };
+
+  // GNARL: wobble_retrigger.
+  const std::string kWobbleRetriggerNames[] = {
+    "Grid",
+    "Note"
+  };
+
   // GNARL: mono_sub_octave. APPEND ONLY - a preset stores the index.
   const std::string kMonoSubOctaveNames[] = {
     "0 Oct",

@@ -229,6 +229,7 @@ namespace vital {
     addProcessor(wobble_);
     wobble_->plug(retrigger(), WobbleModule::kNoteTrigger);
     wobble_->plug(note_count(), WobbleModule::kNoteCount);
+    wobble_->plug(mod_wheel(), WobbleModule::kModWheel);
 
     data_->mod_sources["wobble"] = wobble_->output(WobbleModule::kValue);
     createStatusOutput("wobble", wobble_->output(WobbleModule::kValue));
