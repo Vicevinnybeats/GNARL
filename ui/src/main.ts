@@ -16,9 +16,10 @@ import { connect, engineParameter, isPlugin, sendLicenceKey, sendRoute, sendWave
 import { hasWebEngine, startWebEngine, webEngineProblem } from './web/host';
 import { builtInPatch, currentPatch, deletePreset, exportPatch, FACTORY_SOUNDS, initPatch, listPresets, loadFactory, loadPatch, loadPatchText, loadProblem, presetFiles, savePatch } from './web/presets';
 import { deleteCloud, listCloud, newCode, readCloud, storeCode, storedCode, syncAvailable, useCode, writeCloud } from './sync';
-import { evolvePatch, GENERATOR_BASES, generatePatch } from './generate';
+import { GENERATOR_BASES } from './generate';
 import type { Generated } from './generate';
-import { decodeAudio, detectMidi, flNoteName, levelPatches, MATCH_BASE, matchSound, trimToWob } from './match/match';
+import { decodeAudio, detectMidi, flNoteName, judgeTimbres, MATCH_BASE, matchSound, trimToWob } from './match/match';
+import { levelTimbre, pickTimbres, varyTimbre } from './riddim/timbre';
 import { drawEnvelope, drawOsc, drawScope, drawSub, drawVowel, drawWobble, setDrawnPoint, setPreviewBpm, DRAWN_STEPS } from './draw';
 import { engine, engineViews } from './engine';
 import { headerMark, mountLogo } from './logo';
@@ -459,11 +460,17 @@ function cloudSection(web: boolean, done: () => void): { root: HTMLElement; rend
 /*
  * The AI button opens the pick-the-best mode (docs/design/phase4-03-pick.md):
  * four sounds, tap to hear each, PICK the closest, and the next four grow
- * from it - three near it and one wilder. The producer's ears steer; the
- * steps shrink as the picks go on. Each sound loads as a starting sound does
- * (gnarlPresetFactory), so the picked one is the patch left playing and
- * SAVE keeps it. No network.
+ * from it. Since 2026-12 the four grow from the sound that is OPEN and change
+ * only its timbre - wavetables, warp, FM, filter, unison - never its wobble,
+ * LFOs or effects, and with no sub (riddim/timbre.ts, docs/design/
+ * riddim-03-timbre.md). Each round makes twelve, the engine judges them
+ * (they must still move, and sound like the producer's references), and the
+ * best four are shown, levelled to -6 dBFS. Each loads as a starting sound
+ * does (gnarlPresetFactory), so the picked one is the patch left playing;
+ * SAVE writes it to the GNARL Riddim bank. No network.
  */
+const RIDDIM_BANK = 'GNARL Riddim';
+const ROUND_BATCH = 12;
 const PICK_NOTE = 39; // the producer's D#3 in FL Studio (MIDI 39, about 78 Hz)
 const PICK_SECONDS = 1.8; // a two-beat wob at 140 BPM, and its tail
 let evolveSheetSingleton: { open(): void } | null = null;
@@ -474,11 +481,14 @@ function evolveSheet(): { open(): void } {
   const closeButton = el('button', 'evolve__close', '\u00d7');
   closeButton.type = 'button';
   closeButton.setAttribute('aria-label', 'Close the AI');
-  const hint = el('p', 'evolve__hint', 'Tap a sound to hear it. PICK the closest: the next four grow from it.');
+  const hint = el('p', 'evolve__hint', 'Four new sounds from the one that is open: new wavetables, FM and filter, the same wob. ' +
+    'Tap one to hear it. PICK the closest: the next four grow from it.');
   const grid = el('div', 'evolve__grid');
   const back = chipButton('BACK');
   const fresh = chipButton('NEW');
   const keep = chipButton('KEEP');
+  const saveButton = chipButton('SAVE');
+  saveButton.title = `Save the sound you heard last in the ${RIDDIM_BANK} bank`;
   // MATCH A SOUND (match/match.ts): a file of one wob in, the four closest
   // patches out, as this round's cards.
   const matchButton = chipButton('MATCH A SOUND');
@@ -489,7 +499,7 @@ function evolveSheet(): { open(): void } {
   // sound heard - so any patch becomes a base without a new build.
   const mineButton = chipButton('FROM MY SOUND');
   mineButton.classList.add('evolve__mine');
-  mineButton.title = 'Four new sounds grown from the patch you have loaded now';
+  mineButton.title = 'Start again from the patch you have loaded now';
   const file = el('input', 'evolve__file');
   file.type = 'file';
   file.accept = 'audio/*,.wav,.mp3,.flac,.ogg,.aif,.aiff';
@@ -502,12 +512,11 @@ function evolveSheet(): { open(): void } {
   matchButton.hidden = !hasEngineData();
   const root = el('div', 'evolve', el('div', 'evolve__head', title, closeButton), hint,
     el('div', 'evolve__matchrow', mineButton, matchButton, file), progress, grid,
-    el('div', 'evolve__actions', back, fresh, keep),
+    el('div', 'evolve__actions', back, fresh, saveButton, keep),
     // The producer asked to be reminded, after the sounds, how to steer
     // what comes next (phase4-05).
-    el('p', 'evolve__help', 'None right? Tell Claude what is wrong, in sound words: wob too slow or too fast, ' +
-      'needs more sub, too thin, too bright or screechy, too much distortion, too much delay or reverb. ' +
-      'Or open a .vital patch of yours you like and press FROM MY SOUND: the AI grows four from it.'));
+    el('p', 'evolve__help', 'The wob, the LFOs and the effects stay as your sound has them; the sub is off (make it separately). ' +
+      'Open a .vital patch of yours and press FROM MY SOUND to grow from it.'));
   root.hidden = true;
   document.body.append(root);
 
@@ -520,13 +529,13 @@ function evolveSheet(): { open(): void } {
   let stopTimer = 0;
   const seed = (): number => 1 + Math.floor(Math.random() * 999_999);
 
-  const bases = (): Record<string, string> => {
-    const found: Record<string, string> = {};
-    for (const name of GENERATOR_BASES) {
-      const text = builtInPatch(name);
-      if (text) found[name] = text;
-    }
-    return found;
+  let heardLast: number | null = null;
+  let busy = false;
+  const say = (text: string): void => {
+    progress.hidden = text === '';
+    cancel.hidden = true;
+    status.textContent = text;
+    (bar.firstElementChild as HTMLElement).style.width = '0%';
   };
   const load = (g: Generated): void => {
     window.__JUCE__?.backend.emitEvent('gnarlPresetFactory', { name: g.name, patch: g.patch });
@@ -538,6 +547,7 @@ function evolveSheet(): { open(): void } {
     noteOff(PICK_NOTE, clock());
     load(g);
     playing = i;
+    heardLast = i;
     noteOn(PICK_NOTE, clock());
     stopTimer = window.setTimeout(() => {
       noteOff(PICK_NOTE, clock());
@@ -548,7 +558,10 @@ function evolveSheet(): { open(): void } {
   };
   const render = (): void => {
     title.textContent = heading || `AI \u00b7 ROUND ${round}`;
-    back.disabled = history.length === 0;
+    back.disabled = history.length === 0 || busy;
+    fresh.disabled = busy;
+    mineButton.disabled = busy;
+    saveButton.disabled = heardLast === null || busy;
     grid.replaceChildren(
       ...candidates.map((g, i) => {
         const play = el('button', 'evolve__play', el('span', 'evolve__icon', playing === i ? '\u25a0' : '\u25b6'),
@@ -560,81 +573,101 @@ function evolveSheet(): { open(): void } {
         pick.addEventListener('click', () => choose(i));
         const card = el('div', 'evolve__card', play, pick);
         card.dataset.on = playing === i ? 'true' : 'false';
-        if (round > 1 && i === candidates.length - 1) card.append(el('span', 'evolve__badge', 'WILD'));
         return card;
       }),
     );
   };
-  // Each round's four are levelled by measurement (generate.ts levelVolume)
-  // once the engine has rendered them, a second or two after they appear;
-  // their patches are swapped in place, so a tap meanwhile plays the
-  // generator's estimate. A newer round makes the late result moot.
-  const level = (): void => {
-    const round_ = candidates;
-    void levelPatches(round_.map((c) => c.patch)).then((patches) => {
-      if (candidates !== round_) return;
-      candidates = round_.map((c, i) => ({ ...c, patch: patches[i] ?? c.patch }));
+  /*
+   * A round: twelve variations of `parentText`, judged by the engine, the
+   * best four levelled (riddim/timbre.ts). Without an engine (a build with
+   * no wasm) the first four, unjudged.
+   */
+  const timbreRound = async (parentText: string, strength: number, origin: string): Promise<Generated[]> => {
+    const first = seed();
+    const batch = Array.from({ length: ROUND_BATCH }, (_, i) => varyTimbre(parentText, first + i, strength, origin));
+    const judged = await judgeTimbres([parentText, ...batch.map((b) => b.patch)]);
+    if (!judged) return batch.slice(0, 4);
+    const [parent, ...rest] = judged;
+    if (!parent) return batch.slice(0, 4);
+    const picked = pickTimbres(batch.map((sound, i) => ({ sound, judged: rest[i] ?? { profile: [], movement: 0, peak: 0 } })), parent);
+    return picked.map((p) => ({ ...p.sound, patch: levelTimbre(p.sound.patch, p.judged.peak) }));
+  };
+  // The sound that is open, as text; Vinny Bass 2 when it cannot be read.
+  const openSound = async (): Promise<{ name: string; text: string }> => {
+    const name = engine.preset || 'your sound';
+    try {
+      return { name, text: await currentPatch(name) };
+    } catch {
+      await loadData();
+      const base = GENERATOR_BASES[0];
+      const text = builtInPatch(base);
+      if (!text) throw new Error('could not read the open sound');
+      return { name: base, text };
+    }
+  };
+  const newRound = async (make: () => Promise<Generated[]>, title: string, pushHistory: boolean): Promise<void> => {
+    if (busy) return;
+    busy = true;
+    render();
+    say('Making twelve sounds and keeping the best four...');
+    try {
+      const made = await make();
+      if (pushHistory) history.push(candidates);
+      candidates = made;
+      heading = title;
+      heardLast = null;
+      say('');
+    } catch (error) {
+      say(`Could not make sounds: ${(error as Error).message}`);
+    } finally {
+      busy = false;
       render();
-    });
+    }
   };
   const start = async (): Promise<void> => {
-    await loadData();
-    const found = bases();
-    if (Object.keys(found).length === 0) {
-      toast('The AI needs its base patches, which this build does not have.');
-      return;
-    }
     round = 1;
-    heading = '';
     history.length = 0;
-    // One of the four is always a 1/4 wob (the producer's ask), at a random
-    // place; the others take whatever their seeds pick.
-    const slow = Math.floor(Math.random() * 4);
-    candidates = Array.from({ length: 4 }, (_, i) => generatePatch(found, seed(), i === slow ? '1/4' : undefined));
-    render();
-    level();
+    await newRound(async () => {
+      const open = await openSound();
+      return timbreRound(open.text, 1, `from ${open.name}`);
+    }, '', false);
   };
   const choose = (i: number): void => {
     const parent = candidates[i];
     if (!parent) return;
     load(parent);
-    history.push(candidates);
-    round += 1;
-    heading = '';
     // Steps shrink as the picks go on (1, 0.74, 0.59 ... never below 0.25),
     // so the search settles where the producer's picks lead it.
-    const strength = Math.max(0.25, 1 / (1 + 0.35 * (round - 1)));
-    const label = `picked from ${parent.name}`;
-    candidates = [
-      ...Array.from({ length: 3 }, () => evolvePatch(parent.patch, seed(), strength, label)),
-      evolvePatch(parent.patch, seed(), 1, `a wild step from ${parent.name}`),
-    ];
-    render();
-    level();
+    const strength = Math.max(0.25, 1 / (1 + 0.35 * round));
+    void newRound(() => timbreRound(parent.patch, strength, `picked from ${parent.name}`), '', true).then(() => {
+      round += 1;
+      render();
+    });
   };
   const fromMine = (): void => {
-    const name = engine.preset || 'your sound';
-    mineButton.disabled = true;
-    currentPatch(name)
-      .then((text) => {
-        history.push(candidates);
-        round += 1;
-        // Closer to the producer's patch than a first round from Vinny Bass 2
-        // (strength 0.6), and one wild step, as after a PICK.
-        const label = `from ${name}`;
-        candidates = [
-          ...Array.from({ length: 3 }, () => evolvePatch(text, seed(), 0.6, label)),
-          evolvePatch(text, seed(), 1, `a wild step from ${name}`),
-        ];
-        heading = 'AI \u00b7 FROM YOUR SOUND';
-        render();
-        level();
-      })
-      .catch((error: Error) => toast(`Could not read the loaded sound: ${error.message}`))
-      .finally(() => {
-        mineButton.disabled = false;
-      });
+    void newRound(async () => {
+      const open = await openSound();
+      return timbreRound(open.text, 1, `from ${open.name}`);
+    }, 'AI \u00b7 FROM YOUR SOUND', true).then(() => {
+      round += 1;
+      render();
+    });
   };
+  saveButton.addEventListener('click', () => {
+    const g = heardLast === null ? undefined : candidates[heardLast];
+    if (!g) return;
+    load(g);
+    const done = (where: string): void => toast(`Saved ${g.name} in ${where}.`);
+    const fail = (error: Error): void => toast(`Could not save: ${error.message}`);
+    if (isPlugin()) {
+      presetFiles('write', g.name, RIDDIM_BANK)
+        .then((reply) => (reply.error ? fail(new Error(reply.error)) : done(RIDDIM_BANK)))
+        .catch(fail);
+    } else {
+      // The engine takes the patch first; then it is read back and stored.
+      window.setTimeout(() => void savePatch(g.name).then(() => done('your presets')).catch(fail), 150);
+    }
+  });
   mineButton.addEventListener('click', fromMine);
   let matching = false;
   let stop = false;
@@ -651,6 +684,7 @@ function evolveSheet(): { open(): void } {
       stop = false;
       matchButton.disabled = true;
       progress.hidden = false;
+      cancel.hidden = false;
       const fill = bar.firstElementChild as HTMLElement;
       fill.style.width = '0%';
       try {
@@ -706,7 +740,7 @@ function evolveSheet(): { open(): void } {
   keep.addEventListener('click', () => {
     const kept = playing ?? null;
     close();
-    toast(kept === null ? 'Kept the last sound you heard. SAVE it from the presets.' : 'Kept. SAVE it from the presets.');
+    toast(kept === null ? 'Kept the last sound you heard. SAVE keeps it in a bank.' : 'Kept. SAVE keeps it in a bank.');
   });
   closeButton.addEventListener('click', close);
   evolveSheetSingleton = {

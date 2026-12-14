@@ -778,3 +778,20 @@ the merge commit forward: `git log 7651809..`.
 - The OSC tables gain `Sine`, appended (for the Sine + FM source).
 - `tools/riddim_generate.mjs` and `tests/test_riddim.py`
   (docs/design/riddim-02-generator.md).
+
+## 2026-12-14 - The AI button grows sounds from the open one
+
+- The AI sheet's four sounds now grow from the sound that is open, changing
+  only its timbre: osc 1 and 2's wavetable and place in it, the warp, the FM
+  knob, filter 1 and the unison. The wobble, every LFO, envelope,
+  modulation and effect stay as they are; the mono sub is switched off (the
+  producer makes the sub separately); the low end is left alone.
+- Each round makes twelve, and the browser engine judges them: they must
+  still move, and still sound like the producer's references. The
+  references are three of the producer's patches, measured; only the numbers
+  are kept, in `ui/src/riddim/references.json`. The best four are levelled
+  to -6 dBFS.
+- SAVE in the AI sheet writes the sound into a "GNARL Riddim" bank, a
+  folder in the user preset folder (`gnarlPresetWrite {name, bank}`).
+- `ui/src/riddim/timbre.ts`, `tools/timbre_ai.mjs`, `tests/test_timbre.py`
+  (docs/design/riddim-03-timbre.md).

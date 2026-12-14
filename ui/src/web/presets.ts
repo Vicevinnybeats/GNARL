@@ -129,9 +129,9 @@ export interface PresetFiles {
   error: string;
 }
 
-export function presetFiles(request: 'list' | 'write' | 'open' | 'remove', name = ''): Promise<PresetFiles> {
+export function presetFiles(request: 'list' | 'write' | 'open' | 'remove', name = '', bank = ''): Promise<PresetFiles> {
   const event = { list: 'gnarlPresetList', write: 'gnarlPresetWrite', open: 'gnarlPresetOpen', remove: 'gnarlPresetRemove' }[request];
-  return ask<PresetFiles>(event, { name }, 'gnarlPresetFiles');
+  return ask<PresetFiles>(event, bank ? { name, bank } : { name }, 'gnarlPresetFiles');
 }
 
 /**

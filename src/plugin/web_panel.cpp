@@ -47,8 +47,9 @@
 //                                               gnarlPresetSaved
 //                  gnarlWavetable {osc, table}  osc 0 or 1; table is a
 //                                               wavetable's JSON text
-//                  gnarlPresetWrite {name}      save the patch as a .vital
+//                  gnarlPresetWrite {name, bank?} save the patch as a .vital
 //                                               file in the user preset folder
+//                                               (in its folder `bank`, if any)
 //                  gnarlPresetList {}           list that folder
 //                  gnarlPresetOpen {name}       load one of its files
 //                  gnarlPresetRemove {name}     move one to the bin
@@ -542,7 +543,14 @@ void WebPanel::writePresetFile(const var& event) {
     sendPresetFiles({}, "Saving is off in this copy (see the licence banner).");
     return;
   }
+  // A bank is a folder inside the preset folder (the AI sheet's SAVE writes
+  // to "GNARL Riddim"); the list already shows it as "GNARL Riddim/name".
+  String bank = File::createLegalFileName(event["bank"].toString().trim()).trim();
+  if (bank.isNotEmpty())
+    name = bank + "/" + name;
   File file = presetFile(name);
+  if (file != File())
+    file.getParentDirectory().createDirectory();
   if (file == File() || !synth_.saveToFile(file)) {
     sendPresetFiles({}, "Could not write " + name + " in " + LoadSave::getUserPresetDirectory().getFullPathName());
     return;

@@ -12,6 +12,9 @@ import matchCoreSource from './match-core.js?raw';
 import workerSource from './match-worker.js?raw';
 import { TABLE_NAMES, tableJson } from '../wavetables';
 import { LEVEL_NOTES, LEVEL_SECONDS, levelVolume } from '../generate';
+import { levelRiddim, RIDDIM_LEVEL_NOTES } from '../riddim/engine';
+import { JUDGE_MIDI, JUDGE_SECONDS } from '../riddim/timbre';
+import type { Judged } from '../riddim/timbre';
 import { searchRecipe } from './recipe-search';
 import { engineWasm, loadData } from '../data';
 
@@ -143,8 +146,9 @@ function base64Bytes(text: string): Uint8Array {
 /** Score batches on several workers, each with its own engine. */
 function workerPool(count: number, init: Record<string, unknown>): {
   scoreTexts(patches: string[]): Promise<Scored[]>;
-  peaks(patches: string[]): Promise<number[]>;
+  peaks(patches: string[], midis?: readonly number[]): Promise<number[]>;
   render(patch: string, midi: number, seconds: number): Promise<Float32Array | null>;
+  judge(patches: string[]): Promise<Judged[]>;
   close(): void;
 } {
   const source = `${coreSource}\n${matchCoreSource}\n${workerSource}`;
@@ -170,7 +174,7 @@ function workerPool(count: number, init: Record<string, unknown>): {
     URL.revokeObjectURL(url);
   }
   let nextId = 0;
-  const runPeaks = (w: Worker, patches: string[]): Promise<number[]> =>
+  const runPeaks = (w: Worker, patches: string[], midis: readonly number[]): Promise<number[]> =>
     new Promise((resolve, reject) => {
       const id = nextId++;
       w.onmessage = (e: MessageEvent<{ type: string; id: number; results?: number[]; message?: string }>): void => {
@@ -178,7 +182,17 @@ function workerPool(count: number, init: Record<string, unknown>): {
         if (e.data.type === 'peaks') resolve(e.data.results ?? []);
         else reject(new Error(e.data.message));
       };
-      w.postMessage({ type: 'peaks', id, patches, midis: LEVEL_NOTES, seconds: LEVEL_SECONDS });
+      w.postMessage({ type: 'peaks', id, patches, midis: [...midis], seconds: LEVEL_SECONDS });
+    });
+  const runJudge = (w: Worker, patches: string[]): Promise<Judged[]> =>
+    new Promise((resolve, reject) => {
+      const id = nextId++;
+      w.onmessage = (e: MessageEvent<{ type: string; id: number; results?: Judged[]; message?: string }>): void => {
+        if (e.data.id !== id) return;
+        if (e.data.type === 'judged') resolve(e.data.results ?? []);
+        else reject(new Error(e.data.message));
+      };
+      w.postMessage({ type: 'judge', id, patches, midi: JUDGE_MIDI, seconds: JUDGE_SECONDS, levelMidis: [...RIDDIM_LEVEL_NOTES] });
     });
   const runTexts = (w: Worker, patches: string[]): Promise<Scored[]> =>
     new Promise((resolve, reject) => {
@@ -202,13 +216,24 @@ function workerPool(count: number, init: Record<string, unknown>): {
       );
       return parts.flat();
     },
-    async peaks(patches) {
+    async peaks(patches, midis = LEVEL_NOTES) {
       await Promise.all(ready);
       const per = Math.ceil(patches.length / workers.length);
       const parts = await Promise.all(
         workers.map((w, i) => {
           const slice = patches.slice(i * per, (i + 1) * per);
-          return slice.length ? runPeaks(w, slice) : Promise.resolve([]);
+          return slice.length ? runPeaks(w, slice, midis) : Promise.resolve([]);
+        }),
+      );
+      return parts.flat();
+    },
+    async judge(patches) {
+      await Promise.all(ready);
+      const per = Math.ceil(patches.length / workers.length);
+      const parts = await Promise.all(
+        workers.map((w, i) => {
+          const slice = patches.slice(i * per, (i + 1) * per);
+          return slice.length ? runJudge(w, slice) : Promise.resolve([]);
         }),
       );
       return parts.flat();
@@ -307,6 +332,45 @@ export async function renderPatch(patch: string, midi: number, seconds: number):
   const wasm = engineWasm();
   if (!wasm || typeof Worker === 'undefined') return null;
   return enginePool(wasm).render(patch, midi, seconds);
+}
+
+/**
+ * The RIDDIM generator's sounds, levelled as tools/riddim_generate.mjs levels
+ * them: the loudest peak at C0-C3 to -6 dBFS (riddim/engine.ts).
+ */
+export async function levelRiddimPatches(patches: string[]): Promise<string[]> {
+  await loadData();
+  const wasm = engineWasm();
+  if (!wasm || typeof Worker === 'undefined') return patches;
+  try {
+    enginePool(wasm);
+    if (!levelPool) return patches;
+    const peaks = await levelPool.peaks(patches, RIDDIM_LEVEL_NOTES);
+    return patches.map((p, i) => levelRiddim(p, peaks[i] ?? 0));
+  } catch {
+    levelPool?.close();
+    levelPool = null;
+    return patches;
+  }
+}
+
+/**
+ * The AI's judge (riddim/timbre.ts): each patch rendered by the engine in
+ * workers - its timbre, movement and peak. Null without an engine.
+ */
+export async function judgeTimbres(patches: string[]): Promise<Judged[] | null> {
+  await loadData();
+  const wasm = engineWasm();
+  if (!wasm || typeof Worker === 'undefined') return null;
+  try {
+    enginePool(wasm);
+    if (!levelPool) return null;
+    return await levelPool.judge(patches);
+  } catch {
+    levelPool?.close();
+    levelPool = null;
+    return null;
+  }
 }
 
 export async function levelPatches(patches: string[]): Promise<string[]> {

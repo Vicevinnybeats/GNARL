@@ -420,12 +420,15 @@ await page.locator('.app .preset__step').last().click();
 await page.waitForTimeout(100);
 const stepped = (await presetLog('gnarlPresetFactory')).map((s) => s.name);
 check(stepped.length === 2, `an arrow loads a starting sound in the plugin: ${JSON.stringify(stepped)}`);
-// The AI button: pick-the-best (phase4-03-pick.md). It opens four sounds
-// and loads nothing until one is tapped; a tap loads that patch whole and
-// plays a note; PICK starts round 2 with four grown from the pick.
+// The AI button: pick-the-best (phase4-03-pick.md), grown from the OPEN
+// sound (riddim-03-timbre.md). It opens four sounds once the engine has
+// judged a round, and loads nothing until one is tapped; a tap loads that
+// patch whole and plays a note; PICK starts round 2 with four grown from
+// the pick; SAVE writes the heard one into the GNARL Riddim bank.
 const factoryBefore = (await presetLog('gnarlPresetFactory')).length;
 await page.locator('.app .ai').click();
-await page.waitForTimeout(100);
+await page.waitForFunction(() => document.querySelectorAll('.evolve:not([hidden]) .evolve__card').length === 4, null,
+  { timeout: 60000 }).catch(() => {});
 const cards = page.locator('.evolve:not([hidden]) .evolve__card');
 check((await cards.count()) === 4 && (await presetLog('gnarlPresetFactory')).length === factoryBefore,
   `the AI button opens four sounds and loads none: ${await cards.count()} cards`);
@@ -437,14 +440,20 @@ try { tappedPatch = JSON.parse(tapped[0]?.patch ?? ''); } catch { /* checked bel
 check(tapped.length === 1 && /^[A-Z][a-z]+ [A-Za-z]+ \d+$/.test(tapped[0]?.name ?? '') &&
   tappedPatch?.author === 'GNARL generator',
   `a tap loads that sound whole: ${tapped[0]?.name}, ${tappedPatch?.comments}`);
-await cards.nth(2).locator('.evolve__pick').click();
+await page.locator('.evolve .chip', { hasText: 'SAVE' }).click();
 await page.waitForTimeout(150);
+const savedTo = (await presetLog('gnarlPresetWrite')).at(-1);
+check(savedTo?.bank === 'GNARL Riddim' && savedTo?.name === tapped[0]?.name,
+  `SAVE writes the heard sound into the GNARL Riddim bank: ${JSON.stringify(savedTo)}`);
+await cards.nth(2).locator('.evolve__pick').click();
+await page.waitForFunction(() => document.querySelector('.evolve__title')?.textContent?.endsWith('ROUND 2'), null,
+  { timeout: 60000 }).catch(() => {});
 const round2 = await page.evaluate(() => ({
   title: document.querySelector('.evolve__title')?.textContent,
   cards: document.querySelectorAll('.evolve__card').length,
   wild: document.querySelectorAll('.evolve__badge').length,
 }));
-check(round2.title?.endsWith('ROUND 2') && round2.cards === 4 && round2.wild === 1,
+check(round2.title?.endsWith('ROUND 2') && round2.cards === 4 && round2.wild === 0,
   `PICK grows round 2 from the pick: ${JSON.stringify(round2)}`);
 await cards.nth(0).locator('.evolve__play').click();
 await page.waitForTimeout(150);

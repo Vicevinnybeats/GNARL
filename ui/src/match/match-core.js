@@ -366,5 +366,60 @@ function createMatcherCore() {
     return sum / n;
   }
 
-  return { SR, CHOICES, CONTINUOUS, random, randomGenes, mutate, setTables, build, renderMono, peakOf, renderHeld, features, distance };
+
+  /*
+   * The AI's two checks on a sound (riddim/timbre.ts): its TIMBRE, the
+   * log-mel power averaged over the whole note (so the rhythm does not
+   * count, only what the sound is made of), in dB re its loudest band; and
+   * its MOVEMENT, how far the 100-8000 Hz level swings frame to frame (the
+   * standard deviation of the 10 ms power envelope over its mean, after the
+   * first 50 ms of attack). A steady tone measures about 0, Vinny Bass 3's
+   * volume-gated wob about 1.
+   */
+  function timbre(x) {
+    const length = x.length;
+    const frames = 1 + Math.floor(length / HOP);
+    const pad = N_FFT / 2;
+    const re = new Float64Array(N_FFT);
+    const im = new Float64Array(N_FFT);
+    const sums = new Float64Array(MELS);
+    const env = [];
+    for (let t = 0; t < frames; t += 1) {
+      for (let i = 0; i < N_FFT; i += 1) {
+        const k = t * HOP + i - pad;
+        re[i] = k >= 0 && k < length ? x[k] * window[i] : 0;
+        im[i] = 0;
+      }
+      fft(re, im);
+      let total = 0;
+      for (let m = 0; m < MELS; m += 1) {
+        const f = melFilters[m];
+        let sum = 0;
+        for (let k = 0; k < BINS; k += 1) if (f[k] !== 0) sum += f[k] * (re[k] * re[k] + im[k] * im[k]);
+        sums[m] += sum;
+        total += sum;
+      }
+      if (t * HOP >= 0.05 * SR && (t * HOP + pad) <= length) env.push(Math.sqrt(total));
+    }
+    let max = -Infinity;
+    const profile = Array.from(sums, (v) => 10 * Math.log10(v / frames + 1e-20));
+    for (const v of profile) max = Math.max(max, v);
+    for (let m = 0; m < MELS; m += 1) profile[m] = Math.max(profile[m] - max, FLOOR_DB);
+    let mean = 0;
+    for (const v of env) mean += v;
+    mean /= Math.max(1, env.length);
+    let variance = 0;
+    for (const v of env) variance += (v - mean) * (v - mean);
+    const movement = mean > 1e-9 ? Math.sqrt(variance / Math.max(1, env.length)) / mean : 0;
+    return { profile, movement };
+  }
+
+  /** Mean absolute difference of two timbres, dB per band. */
+  function timbreDistance(a, b) {
+    let sum = 0;
+    for (let m = 0; m < a.length; m += 1) sum += Math.abs(a[m] - b[m]);
+    return sum / a.length;
+  }
+
+  return { SR, CHOICES, CONTINUOUS, random, randomGenes, mutate, setTables, build, renderMono, peakOf, renderHeld, features, distance, timbre, timbreDistance };
 }

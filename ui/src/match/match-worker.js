@@ -23,6 +23,16 @@ self.onmessage = (event) => {
       const results = message.patches.map((text) =>
         Math.max(...message.midis.map((m) => core.peakOf(engine, text, m, message.seconds) ?? 0)));
       self.postMessage({ type: 'peaks', id: message.id, results });
+    } else if (message.type === 'judge') {
+      // The AI's judge (riddim/timbre.ts): each sound's timbre and movement
+      // on a held note, and its loudest peak over the level notes.
+      const results = message.patches.map((text) => {
+        const audio = core.renderHeld(engine, text, message.midi, message.seconds);
+        const t = audio ? core.timbre(audio) : { profile: [], movement: 0 };
+        const peak = Math.max(...message.levelMidis.map((m) => core.peakOf(engine, text, m, 1.6) ?? 0));
+        return { profile: t.profile, movement: t.movement, peak };
+      });
+      self.postMessage({ type: 'judged', id: message.id, results });
     } else if (message.type === 'render') {
       // RIDDIMIZE's USE MY SOUND: the loaded patch's held note, as audio.
       const audio = core.renderHeld(engine, message.patch, message.midi, message.seconds);
