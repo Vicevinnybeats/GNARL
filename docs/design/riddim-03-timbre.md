@@ -55,7 +55,7 @@ like one particular reference. The movement check is what keeps the wob.
 
 The four shown are the passing sounds closest to the references, one per
 table where possible. Fewer than four passing (it has not happened on the
-producer's patches: 8-12 of 12 pass) are topped up with the best of the
+producer's patches: 6-12 of 12 pass) are topped up with the best of the
 rest. Each is then levelled to -6 dBFS peak over C0-C3.
 
 ## Measured

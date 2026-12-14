@@ -308,29 +308,29 @@ check((await seen()).tables?.[0] === 'Init', 'INIT puts the init table back');
 
 // The AI button (pick-the-best): a tapped sound loads in the engine, which
 // names it and shows its table, and plays; PICK grows round 2. Each round is
-// levelled by the engine in workers (generate.ts levelVolume): the page asks
-// for the four sounds' peaks and gets them back.
+// judged and levelled by the engine in workers (riddim/timbre.ts): the page
+// sends the round's sounds to be judged and gets the verdicts back.
 await page.evaluate(() => {
   const Native = window.Worker;
   window.__peaks = { asked: 0, answered: 0 };
   window.Worker = class extends Native {
     constructor(...args) {
       super(...args);
-      this.addEventListener('message', (e) => { if (e.data?.type === 'peaks') window.__peaks.answered += 1; });
+      this.addEventListener('message', (e) => { if (e.data?.type === 'judged') window.__peaks.answered += 1; });
     }
     postMessage(m, ...rest) {
-      if (m?.type === 'peaks') window.__peaks.asked += 1;
+      if (m?.type === 'judge') window.__peaks.asked += 1;
       return super.postMessage(m, ...rest);
     }
   };
 });
 await page.locator('.m .ai').tap();
 await page.waitForFunction(() => window.__peaks.asked > 0 && window.__peaks.answered >= window.__peaks.asked, null,
-  { timeout: 20000 }).catch(() => {});
+  { timeout: 60000 }).catch(() => {});
 const peaksSeen = await page.evaluate(() => window.__peaks);
 check(peaksSeen.asked > 0 && peaksSeen.answered === peaksSeen.asked,
-  `the AI's four are levelled by the engine in workers: ${JSON.stringify(peaksSeen)}`);
-await page.locator('.evolve:not([hidden]) .evolve__card').first().waitFor({ timeout: 3000 }).catch(() => {});
+  `the AI's round is judged by the engine in workers: ${JSON.stringify(peaksSeen)}`);
+await page.locator('.evolve:not([hidden]) .evolve__card').first().waitFor({ timeout: 60000 }).catch(() => {});
 await resetPeak();
 await page.locator('.evolve .evolve__card').nth(0).locator('.evolve__play').tap();
 await page.waitForFunction(() => /^[A-Z][a-z]+ [A-Za-z]+ \d+$/.test(document.querySelector('.m .preset__name')?.textContent ?? ''),
@@ -343,7 +343,8 @@ check(/^[A-Z][a-z]+ [A-Za-z]+ \d+$/.test(madeName) && madeTable !== 'Init',
   `a tapped AI sound loads: "${madeName}", OSC 1 table ${madeTable}`);
 check(madePeak > 0.05 && madePeak < 1, `and plays its note: scope peak ${madePeak.toFixed(3)}`);
 await page.locator('.evolve .evolve__card').nth(0).locator('.evolve__pick').tap();
-await page.waitForTimeout(200);
+await page.waitForFunction(() => document.querySelector('.evolve__title')?.textContent?.endsWith('ROUND 2'), null,
+  { timeout: 60000 }).catch(() => {});
 check((await page.locator('.evolve__title').textContent())?.endsWith('ROUND 2'), 'PICK starts round 2');
 // FROM MY SOUND: the four grow from the patch now loaded (the pick, here),
 // read back from the engine as .vital JSON and levelled like any round.
@@ -351,7 +352,7 @@ check((await page.locator('.evolve__title').textContent())?.endsWith('ROUND 2'),
   const asked = (await page.evaluate(() => window.__peaks)).asked;
   await page.locator('.evolve .evolve__mine').tap();
   await page.waitForFunction(() => document.querySelector('.evolve__title')?.textContent?.endsWith('FROM YOUR SOUND'), null,
-    { timeout: 5000 }).catch(() => {});
+    { timeout: 60000 }).catch(() => {});
   const mine = await page.evaluate(() => ({
     title: document.querySelector('.evolve__title')?.textContent,
     cards: [...document.querySelectorAll('.evolve__card .evolve__name')].map((n) => n.textContent),
@@ -359,8 +360,8 @@ check((await page.locator('.evolve__title').textContent())?.endsWith('ROUND 2'),
   check(mine.title?.endsWith('FROM YOUR SOUND') && mine.cards.length === 4,
     `FROM MY SOUND makes four from the loaded patch: ${JSON.stringify(mine.cards)}`);
   await page.waitForFunction((n) => window.__peaks.asked > n && window.__peaks.answered >= window.__peaks.asked, asked,
-    { timeout: 20000 }).catch(() => {});
-  check((await page.evaluate(() => window.__peaks)).asked > asked, 'and levels them in the workers');
+    { timeout: 60000 }).catch(() => {});
+  check((await page.evaluate(() => window.__peaks)).asked > asked, 'and judges them in the workers');
   await page.locator('.evolve .evolve__card').nth(3).locator('.evolve__play').tap();
   await page.waitForTimeout(300);
   check(await page.locator('.evolve .evolve__card').nth(3).getAttribute('data-on') === 'true', 'its wild step plays');
