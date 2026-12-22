@@ -13,7 +13,10 @@
 import { drawnListeners, drawnSteps } from './draw';
 import { engine, engineViews } from './engine';
 import type { EngineLicence, EngineRoute } from './engine';
-import { CHOICES, PARAM_BY_ID, PARAMS, POWER, WOBBLE_DESTINATIONS } from './params';
+import {
+  CHOICES, DRAW_SHAPE, LEGACY_WOBBLE_RATES, PARAM_BY_ID, PARAMS, POWER, WOBBLE_DESTINATIONS, WOBBLE_RATES, WOBBLE_SHAPES,
+} from './params';
+import { shape as libraryShape } from './riddim/shapes';
 import { apply, get, onGesture, refresh, subscribe } from './store';
 import { setNoteSink } from './voice';
 import { tableJson } from './wavetables';
@@ -339,15 +342,11 @@ function applyDelay(): void {
 // (Vinny Bass 2: every wobble amount 0, LFO 1 at 1/8 on four destinations).
 // There the wobble's RATE would change nothing anyone hears - the producer:
 // "not going faster or slower like in Vital" - so it sets LFO 1's rate
-// instead, and the panel's corner says so. The same four rates, tempo-synced:
-// (delay_sync-style sync mode, lfo_1_tempo index in kSyncedFrequencyNames).
+// instead, and the panel's corner says so. Every rate has its LFO twin
+// (WOBBLE_RATES: lfo_1_sync's mode and lfo_1_tempo's index).
 const LFO_NAMES = ['lfo_1_sync', 'lfo_1_tempo'];
-const LFO_RATES = [
-  { sync: 1, tempo: 8 }, // 1/4
-  { sync: 1, tempo: 9 }, // 1/8
-  { sync: 3, tempo: 9 }, // 1/8 triplets: 1/8T
-  { sync: 1, tempo: 10 }, // 1/16
-];
+// The wobble's own rate: wobble_tempo, or with it at 0 (an older patch) wobble_rate.
+const RATE_NAMES = ['wobble_tempo', 'wobble_rate'];
 
 function lfoDrivesMovement(): boolean {
   const wobbleSilent = [...wobbleAmounts.values()].every((a) => a === 0) && !volumeWobOn();
@@ -355,10 +354,10 @@ function lfoDrivesMovement(): boolean {
 }
 
 function sendLfoRate(rate: number): void {
-  const at = LFO_RATES[rate];
+  const at = WOBBLE_RATES[rate];
   if (!at) return;
   send('gnarlSet', { name: 'lfo_1_sync', value: hostOfIndex('lfo_1_sync', at.sync) });
-  send('gnarlSet', { name: 'lfo_1_tempo', value: hostOfIndex('lfo_1_tempo', at.tempo) });
+  send('gnarlSet', { name: 'lfo_1_tempo', value: hostOfIndex('lfo_1_tempo', at.lfo) });
 }
 
 /** Light the RATE the patch moves at, and name what moves it. */
@@ -368,13 +367,14 @@ function applyWobbleSource(): void {
     node.textContent = lfo ? 'RATE MOVES LFO 1' : 'SYNC TO HOST';
   }
   if (!lfo) {
-    const entry = lastEntry.get('wobble_rate');
-    if (entry) apply('wobble.rate', indexOf('wobble_rate'));
+    const tempo = indexOf('wobble_tempo');
+    if (tempo > 0) apply('wobble.rate', WOBBLE_RATES.findIndex((r) => r.tempo === tempo));
+    else if (lastEntry.has('wobble_rate')) apply('wobble.rate', LEGACY_WOBBLE_RATES[indexOf('wobble_rate')] ?? -1);
     return;
   }
   const sync = indexOf('lfo_1_sync');
   const tempo = indexOf('lfo_1_tempo');
-  apply('wobble.rate', LFO_RATES.findIndex((r) => r.sync === sync && r.tempo === tempo));
+  apply('wobble.rate', WOBBLE_RATES.findIndex((r) => r.sync === sync && r.lfo === tempo));
 }
 
 /* ------------------------------------------------------------ the wobble */
@@ -407,11 +407,15 @@ function applyWobbleRoutes(): void {
   }
 }
 
+// SINE and SOFT SQR are the engine's own shapes; a library shape goes as its
+// LineGenerator points (kind 'line'), DRAW as the drawn steps.
 function sendWobbleShape(): void {
-  const shape = get('wobble.shape');
-  const kind = ['sine', 'square', 'draw'][shape];
-  if (!kind) return;
-  send('gnarlWobbleShape', { kind, points: kind === 'draw' ? drawnSteps() : [] });
+  const index = get('wobble.shape');
+  const entry = WOBBLE_SHAPES[index];
+  if (!entry) return;
+  if (entry.library) send('gnarlWobbleShape', { kind: 'line', line: libraryShape(entry.library) });
+  else if (index === DRAW_SHAPE) send('gnarlWobbleShape', { kind: 'draw', points: drawnSteps() });
+  else send('gnarlWobbleShape', { kind: index === 0 ? 'sine' : 'square', points: [] });
 }
 
 /* ---------------------------------------------------------- engine -> page */
@@ -426,7 +430,7 @@ function receiveValues(values: Record<string, Entry>): void {
   let rate = false;
   for (const [name, [host, text]] of Object.entries(values)) {
     lastEntry.set(name, [host, text]);
-    if (LFO_NAMES.includes(name) || name === 'wobble_rate') rate = true;
+    if (LFO_NAMES.includes(name) || RATE_NAMES.includes(name)) rate = true;
     if (DELAY_NAMES.includes(name)) delay = true;
     if (FLAG_NAMES.includes(name)) flags = true;
     if (FILTER_NAMES.includes(name)) {
@@ -640,7 +644,7 @@ export async function connect(): Promise<void> {
   });
 
   buildBindings();
-  const names = [...new Set([...byName.keys(), ...WOBBLE_NAMES, ...FILTER_NAMES, ...FLAG_NAMES, ...DELAY_NAMES, ...LFO_NAMES, ...VOLUME_DESTS, 'osc_2_on'])];
+  const names = [...new Set([...byName.keys(), ...WOBBLE_NAMES, ...FILTER_NAMES, ...FLAG_NAMES, ...DELAY_NAMES, ...LFO_NAMES, ...RATE_NAMES, ...VOLUME_DESTS, 'osc_2_on'])];
   const result = await connectWithRetry(names);
   steps = result.steps;
   if (result.preset !== undefined) lastPreset = engine.preset = result.preset;
@@ -688,6 +692,6 @@ export async function connect(): Promise<void> {
     const names = id === 'wobble.depth' ? WOBBLE_NAMES : active && boundNames.has(active.name) ? [active.name] : [];
     for (const name of names) send('gnarlGesture', { name, begin });
   });
-  drawnListeners.add(() => get('wobble.shape') === 2 && sendWobbleShape());
+  drawnListeners.add(() => get('wobble.shape') === DRAW_SHAPE && sendWobbleShape());
   setNoteSink((note, on) => send('gnarlNote', { note, on }));
 }

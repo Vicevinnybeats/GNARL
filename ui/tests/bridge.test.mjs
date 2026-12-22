@@ -63,8 +63,14 @@ const engineInit = {
     distortion_tube: 0,
     osc_1_distortion_type: 2 / 12, // FORMANT
     osc_1_fold: 0,
+    // An older patch: wobble_tempo 0 defers to wobble_rate, here 1/8T.
+    wobble_tempo: 0,
+    wobble_rate: 2 / 3,
+    wobble_retrigger: 1,
+    wobble_wheel_tempo: 0,
   },
   steps: {
+    wobble_tempo: 15, wobble_rate: 4, wobble_retrigger: 2, wobble_wheel_tempo: 15,
     filter_1_model: 8, filter_1_style: 10, filter_1_on: 2, osc_1_on: 2, osc_2_on: 2,
     distortion_type: 6, distortion_tube: 2, osc_1_distortion_type: 13, osc_2_distortion_type: 13,
     osc_1_fold: 2, osc_2_fold: 2, distortion_crush_mode: 2, compressor_enabled_bands: 4,
@@ -561,6 +567,46 @@ check((await presetLog('gnarlPresetInit')).length === 1, 'INIT asks the plugin f
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
   await page.evaluate(() => document.querySelectorAll('.evolve').forEach((e) => (e.hidden = true)));
+}
+
+// The riddim wobble's controls (docs/design/riddim-01-wobble.md): the full
+// rate list on wobble_tempo, NOTE / GRID, the mod wheel's rate, AMOUNT, and
+// the shape library sent as LineGenerator points.
+{
+  const lit = (param) => page.evaluate((p) =>
+    document.querySelector(`.app [data-param="${p}"] .chip[data-on="true"]`)?.textContent ?? null, param);
+  const fake = (name) => page.evaluate((n) => window.__fake.values[n], name);
+  check(await lit('wobble.rate') === '1/8T', `an older patch (wobble_tempo 0) lights wobble_rate's 1/8T: ${await lit('wobble.rate')}`);
+  await page.locator('.app [data-param="wobble.rate"] .chip', { hasText: /^1\/16T$/ }).click({ force: true });
+  await page.waitForTimeout(100);
+  check(Math.abs((await fake('wobble_tempo')) - 13 / 14) < 1e-6 && await lit('wobble.rate') === '1/16T',
+    `1/16T sends wobble_tempo 13 of 14: ${await fake('wobble_tempo')}, lit ${await lit('wobble.rate')}`);
+  await page.locator('.app [data-param="wobble.rate"] .chip', { hasText: /^1\/4D$/ }).click({ force: true });
+  await page.waitForTimeout(100);
+  check(Math.abs((await fake('wobble_tempo')) - 4 / 14) < 1e-6, `1/4D sends wobble_tempo 4: ${await fake('wobble_tempo')}`);
+  await page.locator('.app [data-param="wobble.retrigger"] .chip', { hasText: 'GRID' }).click({ force: true });
+  await page.waitForTimeout(100);
+  const grid = await fake('wobble_retrigger');
+  await page.locator('.app [data-param="wobble.retrigger"] .chip', { hasText: 'NOTE' }).click({ force: true });
+  await page.waitForTimeout(100);
+  check(grid === 0 && (await fake('wobble_retrigger')) === 1, `GRID sends 0, NOTE 1: ${grid}, ${await fake('wobble_retrigger')}`);
+  await page.locator('.app select[data-param="wobble.wheel"]').selectOption({ label: '1/8T' }, { force: true });
+  await page.waitForTimeout(100);
+  check(Math.abs((await fake('wobble_wheel_tempo')) - 11 / 14) < 1e-6, `MOD WHEEL RATE 1/8T sends 11: ${await fake('wobble_wheel_tempo')}`);
+  const amount = page.locator('.app [data-param="wobble.amount"]').first();
+  check(await amount.count() === 1 && (await amount.getAttribute('data-unbound')) !== 'true', 'AMOUNT is on the panel and bound to wobble_amount');
+  const shapeSent = async (label) => {
+    await page.locator('.app [data-param="wobble.shape"] .chip', { hasText: new RegExp(`^${label}$`) }).click({ force: true });
+    await page.waitForTimeout(100);
+    return page.evaluate(() => window.__fake.log.filter(([id]) => id === 'gnarlWobbleShape').at(-1)?.[1]);
+  };
+  const ramp = await shapeSent('RAMP');
+  check(ramp?.kind === 'line' && ramp.line?.name === 'Ramp Down' && ramp.line.points.length === 2 * ramp.line.num_points,
+    `RAMP sends the library's LineGenerator points: ${JSON.stringify(ramp).slice(0, 120)}`);
+  const step = await shapeSent('STEP 8');
+  check(step?.kind === 'line' && step.line?.num_points === 16, `STEP 8 sends 16 points (a held level each): ${step?.line?.num_points}`);
+  const square = await shapeSent('SOFT SQR');
+  check(square?.kind === 'square', `SOFT SQR is still the engine's own: ${square?.kind}`);
 }
 
 // FL Studio's window keys go to the host (web_panel.cpp posts them to FL's

@@ -547,6 +547,51 @@ body {
 .wobble .knobs {
   justify-content: space-around;
 }
+/* RATE (or MOD WHEEL RATE) and the control that goes with it, on one line. */
+.wobble__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.wobble__right .wobble__head:not(:first-child) {
+  margin-top: 3px;
+}
+/* The rates in three rows: straight, then triplets and dotted under the
+   straight value they divide - 1/4T and 1/4D below 1/4. */
+/* The right column holds four rows of chips: compact ones. */
+.wobble__right {
+  gap: 4px;
+}
+.wobble__right .chips {
+  gap: 4px;
+}
+.wobble__right .chip {
+  height: 19px;
+  padding: 0 6px;
+  font-size: 8.5px;
+}
+.chips--rates,
+.chips--shapes {
+  display: grid;
+  /* minmax(0, ...): a chip's label never widens its column, or the panel. */
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.chips--rates .chip,
+.chips--shapes .chip {
+  padding: 0;
+  white-space: nowrap;
+  letter-spacing: 0.04em;
+}
+.chips--rates .chip:nth-child(7),
+.chips--rates .chip:nth-child(11) {
+  grid-column-start: 2;
+}
+.select {
+  height: 19px;
+  padding: 0 4px;
+  font-size: 8.5px;
+}
 
 /* ------------------------------------------------------------- mod matrix */
 
@@ -949,8 +994,13 @@ body[data-orient='portrait'] .play {
   height: 12px;
 }
 .m .wobble__grid {
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
+}
+.m .chips--rates .chip,
+.m .chips--shapes .chip {
+  padding: 0;
+  font-size: 9.5px;
 }
 .m .route {
   grid-template-columns: 90px 1fr 70px 30px;

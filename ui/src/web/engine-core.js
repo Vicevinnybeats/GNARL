@@ -127,6 +127,14 @@ function createGnarlEngine(wasmBytes, sampleRate) {
       floats(x.gnarl_scratch(), points.length).set(points);
       x.gnarl_wobble_shape(kind, points.length);
     },
+    /** A library shape: LineGenerator JSON {num_points, points, powers, smooth}. */
+    wobbleLine(line) {
+      const n = line.num_points;
+      const buffer = floats(x.gnarl_scratch(), 3 * n);
+      buffer.set(line.points.slice(0, 2 * n));
+      buffer.set(line.powers.slice(0, n), 2 * n);
+      x.gnarl_wobble_line(n, line.smooth ? 1 : 0);
+    },
     wobbleCurve: () => Array.from(floats(x.gnarl_wobble_curve(), 64)),
     /** Connect or retune (amount -1..1), or remove; the slot, or -1. */
     route(source, destination, amount, remove) {

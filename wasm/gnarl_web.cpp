@@ -584,6 +584,24 @@ extern "C" {
     }
   }
 
+  // WebPanel::setWobbleShape's 'line': a library shape in LineGenerator's
+  // own form, from scratch - num_points x, y pairs (y = 0 at the top), then
+  // num_points powers.
+  EMSCRIPTEN_KEEPALIVE void gnarl_wobble_line(int num_points, int smooth) {
+    LineGenerator* line = engine->getWobbleSource();
+    if (num_points < 2 || num_points > LineGenerator::kMaxPoints)
+      return;
+    line->setNumPoints(num_points);
+    for (int i = 0; i < num_points; ++i) {
+      float x = std::min(1.0f, std::max(0.0f, scratch[2 * i]));
+      float y = std::min(1.0f, std::max(0.0f, scratch[2 * i + 1]));
+      line->setPoint(i, { x, y });
+      line->setPower(i, scratch[2 * num_points + i]);
+    }
+    line->setSmooth(smooth != 0);
+    line->render();
+  }
+
   // WebPanel::wobbleCurve, into scratch.
   EMSCRIPTEN_KEEPALIVE float* gnarl_wobble_curve() {
     LineGenerator* line = engine->getWobbleSource();

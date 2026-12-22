@@ -44,7 +44,7 @@ export const RECIPES: Recipe[] = [
       { say: 'OSC 1: pick a table with the arrows - GROWL or WUB are good wobs.', at: { css: '.table-pick' } },
       { say: 'Switch the WOBBLE LFO on with this dot.', at: { param: 'wobble.on' } },
       { say: 'RATE: tap 1/8T for the triplet riddim wob (1/8 straight, 1/4 slow).', at: { param: 'wobble.rate', text: '1/8T' } },
-      { say: 'SHAPE: SOFT SQR chops hard. SINE wubs smoothly, DRAW lets you draw it.', at: { param: 'wobble.shape', text: 'SOFT SQR' } },
+      { say: 'SHAPE: SOFT SQR chops hard, SINE wubs smoothly, STEP and RAMP stutter. DRAW lets you draw it.', at: { param: 'wobble.shape', text: 'SOFT SQR' } },
       { say: 'Tap VOLUME: the wobble now opens and shuts the sound. Tap again to undo.', at: { css: '.wobble', text: 'VOLUME' } },
       { say: 'Now play a note - D#3 in FL, or hold a key here - to hear your wob.', at: { css: '.keys', optional: true } },
     ],

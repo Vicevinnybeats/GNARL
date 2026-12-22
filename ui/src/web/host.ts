@@ -127,7 +127,7 @@ export async function startWebEngine(): Promise<void> {
             port.postMessage({ type: 'note', note: p.note, on: p.on });
             break;
           case 'gnarlWobbleShape':
-            port.postMessage({ type: 'shape', kind: p.kind, points: p.points });
+            port.postMessage({ type: 'shape', kind: p.kind, points: p.points, line: p.line });
             break;
           case 'gnarlRoute':
             port.postMessage({ type: 'route', source: p.source, destination: p.destination, amount: p.amount, remove: p.remove });

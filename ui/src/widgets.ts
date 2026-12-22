@@ -315,6 +315,30 @@ export function choiceRow(id: string, opts: { accent?: Accent; cls?: string } = 
   return row;
 }
 
+/**
+ * A choice as a dropdown, for a list too long for a row of buttons that is
+ * set once rather than played (the mod wheel's rate). A phone shows its own picker.
+ */
+export function choiceSelect(id: string, opts: { title?: string } = {}): HTMLSelectElement {
+  const choice = CHOICES.find((c) => c.id === id);
+  if (!choice) throw new Error(`choiceSelect: unknown choice ${id}`);
+  const select = el('select', 'chip select');
+  select.dataset.param = id;
+  if (opts.title) select.title = opts.title;
+  choice.options.forEach((label, i) => {
+    const option = el('option', '', label);
+    option.value = `${i}`;
+    select.append(option);
+  });
+  select.addEventListener('change', () => set(id, Number(select.value)));
+  const sync = (): void => {
+    select.value = `${get(id)}`;
+  };
+  subscribe((changed) => changed === id && sync());
+  sync();
+  return select;
+}
+
 /** An on/off button bound to a 0/1 store value. */
 export function toggle(id: string, label: string, accent?: Accent): HTMLButtonElement {
   const b = chipButton(label, accent);

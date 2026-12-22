@@ -24,6 +24,7 @@ import { drawEnvelope, drawOsc, drawScope, drawSub, drawVowel, drawWobble, setDr
 import { engine, engineViews } from './engine';
 import { headerMark, mountLogo } from './logo';
 import {
+  DRAW_SHAPE,
   MOD_DESTINATION_NAMES,
   MOD_DESTINATIONS,
   MOD_SOURCE_NAMES,
@@ -32,7 +33,7 @@ import {
   WOBBLE_DESTINATIONS,
 } from './params';
 import { gesture, get, resetAll, set, subscribe } from './store';
-import { chipButton, choiceRow, display, el, knob, panel, resizeDisplay, toggle, wheel } from './widgets';
+import { chipButton, choiceRow, choiceSelect, display, el, knob, panel, resizeDisplay, toggle, wheel } from './widgets';
 import type { Display } from './widgets';
 import { drumsSheet } from './drums/sheet';
 import { riddimizeSheet } from './riddimize/sheet';
@@ -1044,7 +1045,7 @@ function wobblePanel(): HTMLElement {
     setDrawnPoint(step, 1 - y);
   };
   d.canvas.addEventListener('pointerdown', (e) => {
-    if (get('wobble.shape') !== 2) {
+    if (get('wobble.shape') !== DRAW_SHAPE) {
       toast('Pick DRAW under SHAPE to draw the wobble.');
       return;
     }
@@ -1091,19 +1092,29 @@ function wobblePanel(): HTMLElement {
         addDisplay(d, (t) => drawWobble(d, t)),
         knobs(
           knob('wobble.depth', { accent: 'violet' }),
+          knob('wobble.amount', { accent: 'violet' }),
           knob('wobble.smooth', { accent: 'violet' }),
           knob('wobble.phase', { accent: 'violet' }),
+        ),
+        // The rate a note gets with the mod wheel up as it starts: set once, so a dropdown.
+        el(
+          'div',
+          'wobble__head',
+          el('span', 'field', 'MOD WHEEL RATE'),
+          choiceSelect('wobble.wheel', { title: 'With the mod wheel up as a note starts, the note wobbles at this rate' }),
         ),
       ),
       el(
         'div',
         'wobble__right',
-        el('span', 'field', 'RATE'),
-        choiceRow('wobble.rate', { accent: 'violet' }),
+        // NOTE / GRID beside the RATE it starts: the riddim default is NOTE,
+        // every hit starting the wob from PHASE.
+        el('div', 'wobble__head', el('span', 'field', 'RATE'), choiceRow('wobble.retrigger', { cls: 'chips--tabs', accent: 'violet' })),
+        choiceRow('wobble.rate', { accent: 'violet', cls: 'chips--rates' }),
         el('span', 'field', 'DESTINATION'),
         destinations,
         el('span', 'field', 'SHAPE'),
-        choiceRow('wobble.shape'),
+        choiceRow('wobble.shape', { cls: 'chips--shapes' }),
       ),
     ),
   );

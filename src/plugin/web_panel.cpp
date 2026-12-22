@@ -27,7 +27,7 @@
 //                  gnarlSet {name, value}       value is the host's 0..1
 //                  gnarlGesture {name, begin}   a knob grabbed / released
 //                  gnarlNote {note, on}         play a note (hold the scope)
-//                  gnarlWobbleShape {kind, points}
+//                  gnarlWobbleShape {kind, points} or {kind: 'line', line}
 //                  gnarlRoute {source, destination, amount}   set a matrix
 //                                               connection (amount -1..1), or
 //                                               remove it with remove: true
@@ -414,6 +414,28 @@ void WebPanel::setWobbleShape(const var& event) {
       line->setPower(i, 0.0f);
     }
     line->setSmooth(false);
+    line->render();
+  }
+  else if (kind == "line") {
+    // A shape from the panel's library (ui/src/riddim/shapes.ts), already in
+    // LineGenerator's own form: x, y pairs with y = 0 at the top, a power per
+    // point, smooth or not - what a patch stores as wobble_shape.
+    const var& shape = event["line"];
+    if (!shape["points"].isArray() || !shape["powers"].isArray())
+      return;
+    const Array<var>& points = *shape["points"].getArray();
+    const Array<var>& powers = *shape["powers"].getArray();
+    int num_points = std::min<int>(points.size() / 2, LineGenerator::kMaxPoints);
+    if (num_points < 2 || powers.size() < num_points)
+      return;
+
+    line->setNumPoints(num_points);
+    for (int i = 0; i < num_points; ++i) {
+      line->setPoint(i, { jlimit(0.0f, 1.0f, (float) points[2 * i]), jlimit(0.0f, 1.0f, (float) points[2 * i + 1]) });
+      line->setPower(i, (float) powers[i]);
+    }
+    line->setSmooth((bool) shape["smooth"]);
+    line->setName(shape["name"].toString().toStdString());
     line->render();
   }
   else {

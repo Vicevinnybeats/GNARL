@@ -795,3 +795,18 @@ the merge commit forward: `git log 7651809..`.
   folder in the user preset folder (`gnarlPresetWrite {name, bank}`).
 - `ui/src/riddim/timbre.ts`, `tools/timbre_ai.mjs`, `tests/test_timbre.py`
   (docs/design/riddim-03-timbre.md).
+
+## 2026-12-22 - The wobble's panel controls
+
+- The panel's WOBBLE LFO shows every rate the engine has (`wobble_tempo`):
+  1/1 to 1/32 straight, triplets 1/2T-1/16T and dotted 1/2D-1/16D, in three
+  rows with each triplet and dotted rate under the straight one it divides.
+  A patch from before the list (`wobble_tempo` 0) lights the rate
+  `wobble_rate` plays; a patch moved by LFO 1 sets LFO 1 to any of the
+  fourteen.
+- NOTE / GRID beside RATE (`wobble_retrigger`), an AMOUNT knob
+  (`wobble_amount`), and MOD WHEEL RATE (`wobble_wheel_tempo`), a dropdown.
+- SHAPE has the shape library beside SINE, SOFT SQR and DRAW: TRI, SQUARE,
+  STEP 4/8/16, RAMP, YOI and BOUNCE. A library shape reaches the engine as
+  LineGenerator points: `gnarlWobbleShape {kind: 'line', line}` in
+  `web_panel.cpp`, `gnarl_wobble_line` in the browser engine.

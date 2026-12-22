@@ -77,6 +77,9 @@ export const PARAMS: readonly Param[] = [
   P('wobble.depth', 'DEPTH', 0.7, null),
   P('wobble.smooth', 'SMOOTH', 0.18, 'wobble_smooth_time'),
   P('wobble.phase', 'PHASE', 0.0, 'wobble_phase', 'deg'),
+  // The Wobble Amount macro (docs/design/riddim-01-wobble.md): scales every
+  // wobble route at once, each keeping its own depth. Block rate, smoothed.
+  P('wobble.amount', 'AMOUNT', 1, 'wobble_amount'),
 
   P('env.amp.att', 'ATT', 0.04, 'env_1_attack', 'ms'),
   P('env.amp.dec', 'DEC', 0.3, 'env_1_decay', 'ms'),
@@ -132,6 +135,52 @@ export const PARAMS: readonly Param[] = [
 
 export const PARAM_BY_ID: ReadonlyMap<string, Param> = new Map(PARAMS.map((p) => [p.id, p]));
 
+/**
+ * The wobble's rates as the panel lays them out: straight, then triplets,
+ * then dotted. `tempo` is the wobble_tempo index (synth_strings.h
+ * kWobbleTempoNames, 0 = "Rate"); `cycles` is cycles per beat; `sync` and
+ * `lfo` are the same rate as LFO 1's lfo_1_sync (1 tempo, 2 dotted, 3
+ * triplet) and lfo_1_tempo (kSyncedFrequencyNames: 6 = 1/1 .. 11 = 1/32).
+ */
+export const WOBBLE_RATES = [
+  { label: '1/1', tempo: 1, cycles: 1 / 4, sync: 1, lfo: 6 },
+  { label: '1/2', tempo: 3, cycles: 1 / 2, sync: 1, lfo: 7 },
+  { label: '1/4', tempo: 6, cycles: 1, sync: 1, lfo: 8 },
+  { label: '1/8', tempo: 9, cycles: 2, sync: 1, lfo: 9 },
+  { label: '1/16', tempo: 12, cycles: 4, sync: 1, lfo: 10 },
+  { label: '1/32', tempo: 14, cycles: 8, sync: 1, lfo: 11 },
+  { label: '1/2T', tempo: 5, cycles: 3 / 4, sync: 3, lfo: 7 },
+  { label: '1/4T', tempo: 8, cycles: 3 / 2, sync: 3, lfo: 8 },
+  { label: '1/8T', tempo: 11, cycles: 3, sync: 3, lfo: 9 },
+  { label: '1/16T', tempo: 13, cycles: 6, sync: 3, lfo: 10 },
+  { label: '1/2D', tempo: 2, cycles: 1 / 3, sync: 2, lfo: 7 },
+  { label: '1/4D', tempo: 4, cycles: 2 / 3, sync: 2, lfo: 8 },
+  { label: '1/8D', tempo: 7, cycles: 4 / 3, sync: 2, lfo: 9 },
+  { label: '1/16D', tempo: 10, cycles: 8 / 3, sync: 2, lfo: 10 },
+] as const;
+
+/** wobble_rate's four (an older patch's rate), as WOBBLE_RATES indices. */
+export const LEGACY_WOBBLE_RATES = [2, 3, 8, 4] as const;
+
+/**
+ * The SHAPE row: SINE and SOFT SQR are the engine's own (initSin, a smoothed
+ * initSquare), the rest the shape library, and DRAW the page's steps.
+ */
+export const WOBBLE_SHAPES = [
+  { label: 'SINE', library: null },
+  { label: 'SOFT SQR', library: null },
+  { label: 'TRI', library: 'triangle' },
+  { label: 'SQUARE', library: 'square' },
+  { label: 'STEP 4', library: 'stepped 4' },
+  { label: 'STEP 8', library: 'stepped 8' },
+  { label: 'STEP 16', library: 'stepped 16' },
+  { label: 'RAMP', library: 'ramp down' },
+  { label: 'YOI', library: 'yoi' },
+  { label: 'BOUNCE', library: 'half-sine bounce' },
+  { label: 'DRAW', library: null },
+] as const;
+export const DRAW_SHAPE = WOBBLE_SHAPES.length - 1;
+
 /** Choice controls (button rows). `vital` as above; values are option indices. */
 export interface Choice {
   readonly id: string;
@@ -161,9 +210,18 @@ export const CHOICES: readonly Choice[] = [
   // The engine's -2 octaves lights neither.
   { id: 'sub.oct', options: ['-1 OCT'], def: 1, vital: 'mono_sub_octave', values: [0, 1] },
   { id: 'vowel.vowel', options: ['A', 'E', 'I', 'O', 'U'], def: 3, vital: null },
-  // The one wobble parameter that already exists in the engine (Phase 2 #1).
-  { id: 'wobble.rate', options: ['1/4', '1/8', '1/8T', '1/16'], def: 1, vital: 'wobble_rate', values: [0, 1, 2, 3] },
-  { id: 'wobble.shape', options: ['SINE', 'SOFT SQR', 'DRAW'], def: 1, vital: null },
+  // The wobble's rate: wobble_tempo's full list (docs/design/riddim-01-wobble.md),
+  // laid out straight / triplet / dotted. An older patch leaves wobble_tempo
+  // at 0 and plays wobble_rate; the bridge lights its button (bridge.ts).
+  { id: 'wobble.rate', options: WOBBLE_RATES.map((r) => r.label), def: 3, vital: 'wobble_tempo',
+    values: WOBBLE_RATES.map((r) => r.tempo) },
+  // NOTE restarts the wobble on every note, at PHASE; GRID locks it to the host's bar.
+  { id: 'wobble.retrigger', options: ['NOTE', 'GRID'], def: 0, vital: 'wobble_retrigger', values: [1, 0] },
+  // The rate a note gets with the mod wheel at or above half as it starts.
+  { id: 'wobble.wheel', options: ['OFF', ...WOBBLE_RATES.map((r) => r.label)], def: 0, vital: 'wobble_wheel_tempo',
+    values: [0, ...WOBBLE_RATES.map((r) => r.tempo)] },
+  // The shape library (ui/src/riddim/shapes.ts) and DRAW, the page's own.
+  { id: 'wobble.shape', options: WOBBLE_SHAPES.map((s) => s.label), def: 1, vital: null },
   { id: 'env.page', options: ['AMP', 'FILTER'], def: 0, vital: null },
   // Vital's distortion types: 0 Soft Clip, 1 Hard Clip. No tube model yet.
   { id: 'dist.mode', options: ['TUBE', 'HARD', 'SOFT'], def: 0, vital: 'distortion_type', values: [null, 1, 0],

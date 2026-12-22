@@ -1,8 +1,8 @@
 # Riddim system, phase 1: the wobble engine
 
 **Status:** engine built and tested (2026-12-06, `tests/test_wobble.py`
-sections 4b and 13). The panel's controls and shape library come with the
-RIDDIM generator (`ui/src/riddim/`).
+sections 4b and 13). The panel's controls and the shape library are on the
+WOBBLE LFO panel (2026-12-22; see "The panel" below).
 
 ## What it adds to the wobble macro (phase2-01)
 
@@ -48,3 +48,28 @@ RIDDIM generator (`ui/src/riddim/`).
 - half-sine bounce.
 
 A patch stores its shape as `wobble_shape`, as before, and DRAW still works.
+
+## The panel
+
+The WOBBLE LFO panel (`ui/src/main.ts wobblePanel`) binds all four:
+
+- **RATE** is `wobble_tempo`, fourteen buttons in three rows: straight
+  1/1-1/32, then the triplets and the dotted rates, each under the straight
+  rate it divides (`WOBBLE_RATES` in `ui/src/params.ts`, which also holds
+  each rate's cycles per beat and its LFO 1 twin). With `wobble_tempo` at 0,
+  an older patch, the button lit is `wobble_rate`'s (`LEGACY_WOBBLE_RATES`);
+  tapping one sets `wobble_tempo`, which from then on decides. A patch moved
+  by LFO 1 rather than the wobble gets LFO 1's rate set instead, as before.
+- **NOTE / GRID** beside RATE is `wobble_retrigger`.
+- **AMOUNT** is `wobble_amount`, beside DEPTH. DEPTH sets the routes' own
+  depths; AMOUNT scales them all together.
+- **MOD WHEEL RATE**, under the knobs, is `wobble_wheel_tempo`: a dropdown,
+  since it is set once rather than played.
+- **SHAPE** adds the library to SINE, SOFT SQR and DRAW. A library shape is
+  sent as its LineGenerator points (`gnarlWobbleShape {kind: 'line', line}`;
+  the browser engine's `gnarl_wobble_line`), so the panel, the generator
+  and the engine draw the same curve.
+
+Tested: `ui/tests/bridge.test.mjs` (what each control sends the plugin) and
+`ui/tests/web.test.mjs` (the browser engine: each value arrives, and STEP 4
+comes back from the engine as four held levels).

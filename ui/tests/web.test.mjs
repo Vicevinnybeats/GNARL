@@ -87,6 +87,7 @@ await page.evaluate(() => {
     if (typeof f.wobblePhase === 'number') w.__seen.wobble = f.wobblePhase;
     if (f.tables) w.__seen.tables = f.tables;
     if (f.scope) w.__seen.scope = f.scope;
+    if (f.curve) w.__seen.curve = f.curve;
   });
   backend.addEventListener('gnarlRoutes', (r) => (w.__seen.routes = r));
   backend.addEventListener('gnarlValues', (v) => Object.assign(w.__seen.values, v));
@@ -127,7 +128,7 @@ const lfoState = () => page.evaluate(() => ({
 }));
 let lfo = await lfoState();
 check(lfo.aside === 'RATE MOVES LFO 1' && lfo.lit === '1/8', `on Vinny Bass 2 the wobble's RATE is LFO 1's: ${JSON.stringify(lfo)}`);
-await page.locator('.m [data-param="wobble.rate"] .chip', { hasText: '1/4' }).tap();
+await page.locator('.m [data-param="wobble.rate"] .chip', { hasText: /^1\/4$/ }).tap();
 await page.waitForTimeout(300);
 const lfoTempo = await page.evaluate(() => window.__seen.values.lfo_1_tempo);
 lfo = await lfoState();
@@ -242,6 +243,58 @@ await page.waitForTimeout(300);
   check(!(s.routes ?? []).some((r) => r.source === 'wobble' && r.destination === 'osc_1_level') &&
     Math.abs(Number(s.values.osc_1_level?.[0]) - 0.7071) < 0.01 && (await volume.getAttribute('data-on')) === 'false',
     `a second tap takes it off and gives the level back: ${JSON.stringify(s.values.osc_1_level)}`);
+  await page.locator('.m__tabs .chip', { hasText: 'OSC' }).tap();
+}
+// The riddim wobble's controls (docs/design/riddim-01-wobble.md): the full
+// rate list, NOTE / GRID, the mod wheel's rate and the shape library, each
+// reaching the engine. Put back afterwards: what follows expects the init patch.
+{
+  await page.locator('.m__tabs .chip', { hasText: 'WOBBLE' }).tap();
+  const exact = (label) => new RegExp(`^${label.replace(/\//g, '\\/')}$`);
+  const litOf = (param) => page.evaluate((p) =>
+    document.querySelector(`.m [data-param="${p}"] .chip[data-on="true"]`)?.textContent ?? null, param);
+  const rateBefore = await litOf('wobble.rate');
+  const retriggerBefore = await litOf('wobble.retrigger');
+  check(rateBefore !== null, `an init patch lights its rate from wobble_rate: ${rateBefore}`);
+  const rates = await page.locator('.m [data-param="wobble.rate"] .chip').allTextContents();
+  check(rates.length === 14 && ['1/2T', '1/4D', '1/16T', '1/32'].every((r) => rates.includes(r)),
+    `RATE offers the full list: ${rates.join(' ')}`);
+  await page.locator('.m [data-param="wobble.rate"] .chip', { hasText: exact('1/16T') }).tap();
+  await page.waitForTimeout(300);
+  s = await seen();
+  check(s.values.wobble_tempo?.[1] === '1/16T' && (await litOf('wobble.rate')) === '1/16T',
+    `a tap on 1/16T sets wobble_tempo: ${JSON.stringify(s.values.wobble_tempo)}`);
+  for (const [chip, text] of [['GRID', 'Grid'], ['NOTE', 'Note']]) {
+    await page.locator('.m [data-param="wobble.retrigger"] .chip', { hasText: chip }).tap();
+    await page.waitForTimeout(250);
+    s = await seen();
+    check(s.values.wobble_retrigger?.[1] === text, `${chip} sets wobble_retrigger: ${JSON.stringify(s.values.wobble_retrigger)}`);
+  }
+  await page.locator('.m select[data-param="wobble.wheel"]').selectOption({ label: '1/8T' });
+  await page.waitForTimeout(250);
+  s = await seen();
+  check(s.values.wobble_wheel_tempo?.[1] === '1/8T', `MOD WHEEL RATE sets wobble_wheel_tempo: ${JSON.stringify(s.values.wobble_wheel_tempo)}`);
+  // A library shape reaches the engine whole: STEP 4 is four held levels.
+  const shapeChip = (label) => page.locator('.m [data-param="wobble.shape"] .chip', { hasText: exact(label) });
+  await page.evaluate(() => (window.__seen.curve = null));
+  await shapeChip('STEP 4').tap();
+  await page.waitForFunction(() => window.__seen.curve !== null, null, { timeout: 3000 }).catch(() => {});
+  s = await seen();
+  const levels = [...new Set((s.curve ?? []).map((v) => Math.round(v * 3) / 3))];
+  const onLevels = (s.curve ?? []).every((v) => Math.abs(v * 3 - Math.round(v * 3)) < 0.02);
+  check((s.curve ?? []).length > 0 && onLevels && levels.length === 4,
+    `STEP 4 in the engine is four held levels: ${levels.map((v) => v.toFixed(2)).join(' ')}`);
+  const steps4 = s.curve;
+  await page.evaluate(() => (window.__seen.curve = null));
+  await shapeChip('YOI').tap();
+  await page.waitForFunction(() => window.__seen.curve !== null, null, { timeout: 3000 }).catch(() => {});
+  s = await seen();
+  check(s.curve && steps4 && s.curve.some((v, i) => Math.abs(v - steps4[i]) > 0.1), 'YOI changes the engine\'s shape');
+  await shapeChip('SOFT SQR').tap();
+  await page.locator('.m select[data-param="wobble.wheel"]').selectOption({ label: 'OFF' });
+  if (retriggerBefore) await page.locator('.m [data-param="wobble.retrigger"] .chip', { hasText: retriggerBefore }).tap();
+  if (rateBefore) await page.locator('.m [data-param="wobble.rate"] .chip', { hasText: exact(rateBefore) }).tap();
+  await page.waitForTimeout(300);
   await page.locator('.m__tabs .chip', { hasText: 'OSC' }).tap();
 }
 // The same from the matrix itself: a route turned to OSC1 LEVEL, its amount

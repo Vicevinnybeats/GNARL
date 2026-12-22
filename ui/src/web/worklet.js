@@ -93,8 +93,9 @@ class GnarlProcessor extends AudioWorkletProcessor {
         break;
       case 'shape': {
         const kinds = { sine: 0, square: 1, draw: 2 };
-        if (!(message.kind in kinds)) return;
-        engine.wobbleShape(kinds[message.kind], message.points ?? []);
+        if (message.kind === 'line' && message.line) engine.wobbleLine(message.line);
+        else if (message.kind in kinds) engine.wobbleShape(kinds[message.kind], message.points ?? []);
+        else return;
         this.curveChanged = true;
         break;
       }

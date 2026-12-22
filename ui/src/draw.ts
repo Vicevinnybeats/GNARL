@@ -12,6 +12,8 @@ import { engine } from './engine';
 import { get } from './store';
 import { noteName, sounding } from './voice';
 import { tableSample } from './wavetables';
+import { DRAW_SHAPE, WOBBLE_RATES, WOBBLE_SHAPES } from './params';
+import { shape as libraryShape, type LineShape, type ShapeName } from './riddim/shapes';
 
 export const CYAN = '#5fe3ff';
 export const BLUE = '#3d8bff';
@@ -22,7 +24,6 @@ export let PREVIEW_BPM = 140;
 export function setPreviewBpm(bpm: number): void {
   PREVIEW_BPM = bpm;
 }
-const CYCLES_PER_BEAT = [1, 2, 3, 4] as const;
 
 /* ------------------------------------------------------------------ wobble */
 
@@ -55,6 +56,8 @@ export function wobbleShape(phase: number): number {
     const k = 1 + (1 - smooth) * 9;
     return 0.5 - (0.5 * Math.tanh(k * Math.cos(2 * Math.PI * ph))) / Math.tanh(k);
   }
+  const library = WOBBLE_SHAPES[shape]?.library;
+  if (library) return lineValue(libraryLine(library), ph);
   // DRAW: linear between the drawn steps, then smoothed by SMOOTH.
   const x = ph * DRAWN_STEPS;
   const i = Math.floor(x) % DRAWN_STEPS;
@@ -65,9 +68,36 @@ export function wobbleShape(phase: number): number {
   return a + (b - a) * eased;
 }
 
+const lines = new Map<ShapeName, LineShape>();
+function libraryLine(name: ShapeName): LineShape {
+  let line = lines.get(name);
+  if (!line) lines.set(name, (line = libraryShape(name)));
+  return line;
+}
+
+/**
+ * A library shape at phase 0..1, as 0..1 (1 = full): its points joined by
+ * straight lines, or eased between them when the shape is smooth, as
+ * Vital's LineGenerator draws it. A vertical edge is two points at one x.
+ */
+export function lineValue(line: LineShape, phase: number): number {
+  const n = line.num_points;
+  for (let i = 1; i < n; i += 1) {
+    const x1 = line.points[2 * i] ?? 1;
+    if (phase > x1 && i < n - 1) continue;
+    const x0 = line.points[2 * i - 2] ?? 0;
+    const v0 = 1 - (line.points[2 * i - 1] ?? 0);
+    const v1 = 1 - (line.points[2 * i + 1] ?? 0);
+    let f = x1 > x0 ? Math.min(1, Math.max(0, (phase - x0) / (x1 - x0))) : 1;
+    if (line.smooth) f = 0.5 - 0.5 * Math.cos(Math.PI * f);
+    return v0 + (v1 - v0) * f;
+  }
+  return 1 - (line.points[1] ?? 0);
+}
+
 /** The wobble's phase at time t (seconds), locked to the preview's tempo. */
 export function wobblePhase(t: number): number {
-  const cycles = CYCLES_PER_BEAT[get('wobble.rate')] ?? 2;
+  const cycles = WOBBLE_RATES[get('wobble.rate')]?.cycles ?? 2;
   return (t * (PREVIEW_BPM / 60) * cycles) % 1;
 }
 
@@ -89,7 +119,7 @@ function wobbleTo(dest: string, t: number): number {
     if (sounding(t).amp <= 0) return 0;
     phase = wobblePhase(t);
   }
-  return (wobbleShape(phase) - 0.5) * get('wobble.depth');
+  return (wobbleShape(phase) - 0.5) * get('wobble.depth') * get('wobble.amount');
 }
 
 /* ----------------------------------------------------------------- helpers */
@@ -311,7 +341,7 @@ function engineShape(curve: readonly number[], phase: number): number {
 
 export function drawWobble(d: Display, t: number): void {
   clear(d);
-  const depth = 0.15 + get('wobble.depth') * 0.85;
+  const depth = (0.15 + get('wobble.depth') * 0.85) * get('wobble.amount');
   const cycles = 2;
   const on = get('wobble.on');
   const curve = engine.connected ? engine.curve : null;
@@ -319,7 +349,7 @@ export function drawWobble(d: Display, t: number): void {
   const fn = (x: number): number => 0.5 + (shape((x * cycles) % 1) - 0.5) * depth;
   trace(d, fn, on ? VIOLET : '#6b7aa8', { glow: !!on, width: 1.8, fill: true });
 
-  if (get('wobble.shape') === 2) {
+  if (get('wobble.shape') === DRAW_SHAPE) {
     // The drawn steps, as handles.
     const { ctx, width, height } = d;
     ctx.fillStyle = 'rgba(176, 107, 255, 0.55)';
