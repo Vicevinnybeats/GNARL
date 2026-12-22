@@ -836,3 +836,22 @@ the merge commit forward: `git log 7651809..`.
   (`web_panel.cpp`, `gnarl_ott_levels` in the browser engine).
 - `tests/test_grit.py` (docs/design/riddim-04-grit.md). Every committed
   patch renders byte-identically to the build before.
+
+## 2026-12-22 - The GNARL Riddim bank: ten starting sounds
+
+- Ten new built-in patches in `presets/`, in `ui/src/web/factory.json` with
+  `"bank": "GNARL Riddim"`: Classic Wobble 1-4, Triplet Riddim 1-8T, Yoi
+  Formant, Metallic Comb, Hard Square Riddim, FM Growl, Resampled Bass, Sub
+  Only, Minimal Riddim 1 and 2. Built from specs in
+  `tools/build_presets.mjs` (`RIDDIM_BANK`, `riddim()`; `--bank` writes only
+  these, a name writes one); the wobble shape now travels in a spec
+  (`wobbleShape`). Every older preset file is unchanged.
+- Each wob uses the wobble macro at its named rate, the VOLUME gate, and the
+  grit chain in order at 2x; no sub, no high-pass. Levelled and judged as
+  the AI button's sounds are, against the producer's three references (as
+  numbers): `tools/riddim_bank.mjs`.
+- The preset sheet lists the bank first under GNARL RIDDIM (plugin and
+  phone), all ten with no inner scroll; the sheet scrolls as a whole when
+  taller than the window, capped in the desktop panel's own pixels.
+- `tests/test_riddim_bank.py`; the bridge and web tests check the sheet
+  (docs/design/riddim-05-bank.md).

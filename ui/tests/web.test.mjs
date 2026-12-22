@@ -686,10 +686,17 @@ check(Math.abs(changed - 0.2) < 1e-6 && Math.abs(restored - 0.2) > 0.1 && !(awai
 // The starting sounds (factory.json): Vinny Bass 2, Riddim Sub, sixteen wobs. One
 // loads, names the bar, sets its values, and closes the sheet.
 await openSheet();
-const factoryNames = await page.locator('.m .presets__list--factory .presets__load').allTextContents();
+const factoryNames = await page.locator('.m .presets__list--factory:not(.presets__list--bank) .presets__load').allTextContents();
 check(factoryNames.length === 18 && factoryNames[0] === 'Vinny Bass 2' && factoryNames[1] === 'Riddim Sub' &&
   factoryNames[2] === 'Wob Eighth Dry' && factoryNames[17] === 'Wob Stutter Space',
   `eighteen factory sounds, Vinny Bass 2 first, then Riddim Sub and the sixteen wobs: ${JSON.stringify(factoryNames)}`);
+// The GNARL Riddim bank (docs/design/riddim-05-bank.md) above them; how each
+// sounds is tests/test_riddim_bank.py's.
+{
+  const bankNames = await page.locator('.m .presets__list--bank .presets__load').allTextContents();
+  check(bankNames.length === 10 && bankNames[0] === 'Classic Wobble 1-4' && bankNames[9] === 'Minimal Riddim 2',
+    `the GNARL Riddim bank, ten: ${JSON.stringify(bankNames)}`);
+}
 await page.locator('.m .presets__list--factory .presets__load', { hasText: 'Riddim Sub' }).tap();
 await page.waitForFunction(() => document.querySelector('.m .preset__name')?.textContent === 'Riddim Sub', null, { timeout: 5000 });
 await page.waitForTimeout(300);

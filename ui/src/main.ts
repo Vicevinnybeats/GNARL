@@ -158,6 +158,8 @@ function presetSheet(web: boolean): { root: HTMLElement; toggle(): void; close()
   const form = el('form', 'presets__form', nameInput, save);
   const list = el('ul', 'presets__list');
   const factoryList = el('ul', 'presets__list presets__list--factory');
+  // The GNARL Riddim bank (factory.json `bank`): its own section, first.
+  const bankList = el('ul', 'presets__list presets__list--factory presets__list--bank');
   const closeButton = el('button', 'presets__close', '\u00d7');
   closeButton.type = 'button';
   closeButton.setAttribute('aria-label', 'Close presets');
@@ -174,6 +176,8 @@ function presetSheet(web: boolean): { root: HTMLElement; toggle(): void; close()
     'presets',
     el('div', 'presets__head', el('span', 'presets__title', 'PRESETS'), closeButton),
     form,
+    el('div', 'presets__label', 'GNARL RIDDIM'),
+    bankList,
     el('div', 'presets__label', 'FACTORY'),
     factoryList,
     el('div', 'presets__label', 'SAVED'),
@@ -205,18 +209,18 @@ function presetSheet(web: boolean): { root: HTMLElement; toggle(): void; close()
 
   const render = async (): Promise<void> => {
     if (cloud) void cloud.render();
-    factoryList.replaceChildren(
-      ...FACTORY_SOUNDS.map((sound) => {
-        const load = el('button', 'presets__load', sound.name);
-        load.type = 'button';
-        load.dataset.on = sound.name === engine.preset ? 'true' : 'false';
-        load.addEventListener('click', () => {
-          loadFactory(sound);
-          close();
-        });
-        return el('li', 'presets__item', load);
-      }),
-    );
+    const item = (sound: (typeof FACTORY_SOUNDS)[number]): HTMLElement => {
+      const load = el('button', 'presets__load', sound.name);
+      load.type = 'button';
+      load.dataset.on = sound.name === engine.preset ? 'true' : 'false';
+      load.addEventListener('click', () => {
+        loadFactory(sound);
+        close();
+      });
+      return el('li', 'presets__item', load);
+    };
+    bankList.replaceChildren(...FACTORY_SOUNDS.filter((s) => s.bank === RIDDIM_BANK).map(item));
+    factoryList.replaceChildren(...FACTORY_SOUNDS.filter((s) => s.bank !== RIDDIM_BANK).map(item));
     if (!web) {
       try {
         showFiles(await presetFiles('list'));

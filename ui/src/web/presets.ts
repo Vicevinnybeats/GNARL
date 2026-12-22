@@ -161,6 +161,8 @@ export function initPatch(): void {
 export interface FactorySound {
   name: string;
   patch?: string;
+  /** A bank the preset sheet lists on its own ('GNARL Riddim'). */
+  bank?: string;
   shape?: string;
   settings?: Record<string, number>;
 }

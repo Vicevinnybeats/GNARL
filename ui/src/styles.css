@@ -1574,6 +1574,25 @@ body[data-mode='phone'] .toast {
 .presets__list--factory {
   max-height: 300px;
 }
+/* The GNARL Riddim bank is ten, always: all of them, no inner scroll (in a
+   300px list the tenth hid). The sheet scrolls instead when the window is
+   shorter than it, and its parts keep their height rather than squash. */
+.presets__list--bank {
+  max-height: none;
+}
+.presets {
+  max-height: calc(100vh - 120px);
+  overflow-y: auto;
+}
+/* The desktop panel is one fixed-size page scaled to the window by a
+   transform, so vh means nothing inside it: the cap is in its own pixels
+   (the sheet opens 57px below its top; the panel is about 720 tall). */
+.app .presets {
+  max-height: 640px;
+}
+.presets > * {
+  flex-shrink: 0;
+}
 
 /* The web build's tempo button (main.ts tempoChip). */
 .tempo {

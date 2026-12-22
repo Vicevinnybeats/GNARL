@@ -1,5 +1,5 @@
 {
-  "_about": "The starting sounds, in this order; the first is the one the phone page opens on (main.ts, docs/design/phase2-12-presets.md). Each names a full patch, presets/<patch>.vital, built by tools/build_presets.mjs. Vinny Bass 2 and Riddim Sub, the two the producer calls good (2026-10-02), then sixteen wobs in Vinny Bass 2's recipe: four rhythms (1/8, 1/8T, 1/4, 1/16) each dry, delayed, reverbed and with both (docs/design/phase4-05-riddim-recipe.md). The matcher's Sig Wob 1-5 and Ref Wob 1-6 and the earlier starting sounds are off the list - measured, the matched ones barely move (docs/design/phase4-05-riddim-recipe.md) - and stay in presets/ as a record.",
+  "_about": "The starting sounds, in this order; the first is the one the phone page opens on (main.ts, docs/design/phase2-12-presets.md). Each names a full patch, presets/<patch>.vital, built by tools/build_presets.mjs. Vinny Bass 2 and Riddim Sub, the two the producer calls good (2026-10-02), then sixteen wobs in Vinny Bass 2's recipe: four rhythms (1/8, 1/8T, 1/4, 1/16) each dry, delayed, reverbed and with both (docs/design/phase4-05-riddim-recipe.md). The matcher's Sig Wob 1-5 and Ref Wob 1-6 and the earlier starting sounds are off the list - measured, the matched ones barely move (docs/design/phase4-05-riddim-recipe.md) - and stay in presets/ as a record. Then the GNARL Riddim bank (bank: 'GNARL Riddim'): ten starting sounds on the riddim system, the preset sheet's own section (docs/design/riddim-05-bank.md).",
   "sounds": [
     {
       "name": "Vinny Bass 2",
@@ -72,6 +72,56 @@
     {
       "name": "Wob Stutter Space",
       "patch": "Wob Stutter Space"
+    },
+    {
+      "name": "Classic Wobble 1-4",
+      "patch": "Classic Wobble 1-4",
+      "bank": "GNARL Riddim"
+    },
+    {
+      "name": "Triplet Riddim 1-8T",
+      "patch": "Triplet Riddim 1-8T",
+      "bank": "GNARL Riddim"
+    },
+    {
+      "name": "Yoi Formant",
+      "patch": "Yoi Formant",
+      "bank": "GNARL Riddim"
+    },
+    {
+      "name": "Metallic Comb",
+      "patch": "Metallic Comb",
+      "bank": "GNARL Riddim"
+    },
+    {
+      "name": "Hard Square Riddim",
+      "patch": "Hard Square Riddim",
+      "bank": "GNARL Riddim"
+    },
+    {
+      "name": "FM Growl",
+      "patch": "FM Growl",
+      "bank": "GNARL Riddim"
+    },
+    {
+      "name": "Resampled Bass",
+      "patch": "Resampled Bass",
+      "bank": "GNARL Riddim"
+    },
+    {
+      "name": "Sub Only",
+      "patch": "Sub Only",
+      "bank": "GNARL Riddim"
+    },
+    {
+      "name": "Minimal Riddim 1",
+      "patch": "Minimal Riddim 1",
+      "bank": "GNARL Riddim"
+    },
+    {
+      "name": "Minimal Riddim 2",
+      "patch": "Minimal Riddim 2",
+      "bank": "GNARL Riddim"
     }
   ]
 }

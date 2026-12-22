@@ -388,11 +388,16 @@ const sheet = await page.evaluate(() => {
   const root = document.querySelector('.app .presets');
   const visible = (s) => [...root.querySelectorAll(s)].filter((n) => n.offsetParent !== null).length;
   return { open: root && !root.hidden, factory: visible('.presets__list--factory .presets__load'),
+           bank: [...root.querySelectorAll('.presets__list--bank .presets__load')].map((n) => n.textContent),
            form: visible('.presets__form'), open_file: [...root.querySelectorAll('.presets__actions button')]
              .filter((n) => n.offsetParent !== null).map((n) => n.textContent) };
 });
-check(sheet.open && sheet.factory === 18 && sheet.form === 1 && JSON.stringify(sheet.open_file) === '["INIT"]',
+check(sheet.open && sheet.factory === 28 && sheet.form === 1 && JSON.stringify(sheet.open_file) === '["INIT"]',
   `in the plugin the name opens the starting sounds, SAVE and INIT: ${JSON.stringify(sheet)}`);
+// The GNARL Riddim bank (docs/design/riddim-05-bank.md), its own section.
+check(JSON.stringify(sheet.bank) === JSON.stringify(['Classic Wobble 1-4', 'Triplet Riddim 1-8T', 'Yoi Formant',
+  'Metallic Comb', 'Hard Square Riddim', 'FM Growl', 'Resampled Bass', 'Sub Only', 'Minimal Riddim 1', 'Minimal Riddim 2']),
+  `the sheet lists the GNARL Riddim bank, the ten in order: ${JSON.stringify(sheet.bank)}`);
 
 // SAVE in the plugin: the patch as a .vital file in GNARL's preset folder,
 // listed under MY PRESETS; a tap opens it, x moves it to the bin.
@@ -429,9 +434,25 @@ try { wobPatch = JSON.parse(factorySent[0]?.patch ?? ''); } catch { /* checked b
 check(factorySent.length === 1 && factorySent[0].name === 'Riddim Sub' && typeof wobPatch?.settings === 'object' &&
   (await page.locator('.app .presets').isHidden()),
   `a starting sound goes to the plugin whole, and the sheet closes: ${JSON.stringify(factorySent.map((s) => s.name))}`);
+{
+  await page.locator('.app .preset__name').click();
+  await page.locator('.app .presets__list--bank .presets__load', { hasText: 'Yoi Formant' }).click();
+  await page.waitForTimeout(100);
+  const sent = (await presetLog('gnarlPresetFactory')).at(-1);
+  let yoi = null;
+  try { yoi = JSON.parse(sent?.patch ?? ''); } catch { /* checked below */ }
+  check(sent?.name === 'Yoi Formant' && yoi?.settings?.compressor_after_distortion === 1 &&
+    typeof yoi?.settings?.wobble_shape === 'object',
+    `a bank sound goes to the plugin whole, wobble shape and grit order in it: ${sent?.name}`);
+  // Back to where the checks below expect to be.
+  await page.locator('.app .preset__name').click();
+  await page.locator('.app .presets__list--factory .presets__load', { hasText: 'Riddim Sub' }).click();
+  await page.waitForTimeout(100);
+}
+const loadsBefore = (await presetLog('gnarlPresetFactory')).length;
 await page.locator('.app .preset__step').last().click();
 await page.waitForTimeout(100);
-const stepped = (await presetLog('gnarlPresetFactory')).map((s) => s.name);
+const stepped = (await presetLog('gnarlPresetFactory')).map((s) => s.name).slice(loadsBefore - 1);
 check(stepped.length === 2, `an arrow loads a starting sound in the plugin: ${JSON.stringify(stepped)}`);
 // The AI button: pick-the-best (phase4-03-pick.md), grown from the OPEN
 // sound (riddim-03-timbre.md). It opens four sounds once the engine has
