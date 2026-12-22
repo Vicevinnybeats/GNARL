@@ -68,9 +68,16 @@ const engineInit = {
     wobble_rate: 2 / 3,
     wobble_retrigger: 1,
     wobble_wheel_tempo: 0,
+    // The grit chain: a new patch, OTT on and after the drive chain.
+    distortion_oversampling: 0,
+    compressor_after_distortion: 1,
+    compressor_on: 1,
+    compressor_attack: 0.5,
+    compressor_release: 0.5,
   },
   steps: {
     wobble_tempo: 15, wobble_rate: 4, wobble_retrigger: 2, wobble_wheel_tempo: 15,
+    distortion_oversampling: 3, compressor_after_distortion: 2, compressor_on: 2,
     filter_1_model: 8, filter_1_style: 10, filter_1_on: 2, osc_1_on: 2, osc_2_on: 2,
     distortion_type: 6, distortion_tube: 2, osc_1_distortion_type: 13, osc_2_distortion_type: 13,
     osc_1_fold: 2, osc_2_fold: 2, distortion_crush_mode: 2, compressor_enabled_bands: 4,
@@ -92,7 +99,7 @@ function fakeJuce(init) {
     setTimeout(() => (listeners.get(id) ?? []).forEach((fn) => fn(payload)), 1);
   const entry = (name) => [values[name] ?? 0.5, `${(values[name] ?? 0.5).toFixed(3)}`];
   const routes = init.routes.map((r) => ({ ...r }));
-  window.__fake = { values, log, routes };
+  window.__fake = { values, log, routes, emit: emitToPage };
   window.__JUCE__ = {
     initialisationData: {},
     backend: {
@@ -607,6 +614,72 @@ check((await presetLog('gnarlPresetInit')).length === 1, 'INIT asks the plugin f
   check(step?.kind === 'line' && step.line?.num_points === 16, `STEP 8 sends 16 points (a held level each): ${step?.line?.num_points}`);
   const square = await shapeSent('SOFT SQR');
   check(square?.kind === 'square', `SOFT SQR is still the engine's own: ${square?.kind}`);
+}
+
+// The grit chain (docs/design/riddim-04-grit.md): DIST's oversampling, the
+// OTT page's ORDER, IN and crossovers, TIME on attack AND release, and the
+// meters drawn from the band levels a frame carries.
+{
+  const fake = (name) => page.evaluate((n) => window.__fake.values[n], name);
+  const lit = (sel) => page.evaluate((s) => document.querySelector(`${s} .chip[data-on="true"]`)?.textContent ?? null, sel);
+  const nudge = async (sel, times) => {
+    await page.locator(sel).focus();
+    for (let i = 0; i < times; i += 1) await page.keyboard.press('ArrowUp');
+    await page.waitForTimeout(100);
+  };
+  await page.locator('.app .fxrack__nav .chip', { hasText: 'GRIT' }).click({ force: true });
+  const dist = '.app .fx--dist [data-param="dist.os"]';
+  check(await lit(dist) === '1X', `DIST shows its oversampling, 1X: ${await lit(dist)}`);
+  await page.locator(`${dist} .chip[data-on="true"]`).click({ force: true });
+  await page.waitForTimeout(100);
+  check(near(await fake('distortion_oversampling'), 0.5) && await lit(dist) === '2X',
+    `the next tap is 2X, distortion_oversampling 1 of 2: ${await fake('distortion_oversampling')}`);
+
+  await page.locator('.app .fxrack__nav .chip', { hasText: /^OTT$/ }).click({ force: true });
+  const order = '.app .fx--ottpage [data-param="ott.order"]';
+  check(await lit(order) === 'GRIT', `a new patch's OTT runs after the drive: ORDER ${await lit(order)}`);
+  await page.locator(`${order} .chip[data-on="true"]`).click({ force: true });
+  await page.waitForTimeout(100);
+  check(await fake('compressor_after_distortion') === 0 && await lit(order) === 'FREE',
+    `FREE sends compressor_after_distortion 0: ${await fake('compressor_after_distortion')}`);
+  await page.locator(`${order} .chip[data-on="true"]`).click({ force: true });
+  await page.waitForTimeout(100);
+
+  // The fake engine answers 0.5 for a name it was never sent.
+  const inBefore = (await fake('compressor_input_gain')) ?? 0.5;
+  await nudge('.app .fx--ottpage [data-param="ott.in"]', 3);
+  check((await fake('compressor_input_gain')) > inBefore, `IN turns compressor_input_gain: ${inBefore} -> ${await fake('compressor_input_gain')}`);
+  const xBefore = (await fake('compressor_low_cutoff')) ?? 0.5;
+  await nudge('.app .fx--ottpage [data-param="ott.lowx"]', 3);
+  check((await fake('compressor_low_cutoff')) > xBefore, `LOW X turns compressor_low_cutoff: ${xBefore} -> ${await fake('compressor_low_cutoff')}`);
+  await nudge('.app .fx--ottpage [data-param="ott.time"]', 4);
+  const [attack, release] = [await fake('compressor_attack'), await fake('compressor_release')];
+  check(attack > 0.5 && near(attack, release), `TIME moves attack and release together: ${attack}, ${release}`);
+
+  // Low band 6 dB down (compressing), mid untouched, high 6 dB up (lifted).
+  await page.evaluate(() => window.__fake.emit('gnarlFrame', { ott: [1e-2, 2.5e-3, 1e-2, 1e-2, 1e-4, 4e-4] }));
+  await page.waitForTimeout(200);
+  const meter = await page.evaluate(() => {
+    const canvas = document.querySelector('.app .ott__meter canvas');
+    const ctx = canvas.getContext('2d');
+    const k = canvas.width / canvas.clientWidth;
+    const w = canvas.clientWidth;
+    const h = canvas.clientHeight;
+    const px = (x, y) => Array.from(ctx.getImageData(Math.round(x * k), Math.round(y * k), 1, 1).data);
+    const c = w / 3;
+    return {
+      lowBelow: px(0.575 * c, h / 2 + 0.12 * (h / 2)),
+      lowAbove: px(0.575 * c, h / 2 - 0.12 * (h / 2)),
+      highAbove: px(2.575 * c, h / 2 - 0.12 * (h / 2)),
+      highBelow: px(2.575 * c, h / 2 + 0.12 * (h / 2)),
+    };
+  });
+  // Opaque only: the faint track behind each bar is the same cyan at 6%.
+  const violet = (p) => p[3] > 200 && p[0] > 150 && p[2] > 200 && p[1] < 140;
+  const cyan = (p) => p[3] > 200 && p[1] > 180 && p[2] > 200 && p[0] < 150;
+  check(violet(meter.lowBelow) && !violet(meter.lowAbove) && cyan(meter.highAbove) && !cyan(meter.highBelow),
+    `the meters show the frame: low compresses (violet, down), high lifts (cyan, up): ${JSON.stringify(meter)}`);
+  await page.locator('.app .fxrack__nav .chip', { hasText: 'GRIT' }).click({ force: true });
 }
 
 // FL Studio's window keys go to the host (web_panel.cpp posts them to FL's

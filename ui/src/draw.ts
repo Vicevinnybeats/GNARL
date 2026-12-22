@@ -521,3 +521,42 @@ export function drawScope(d: Display, t: number, now: number): void {
   ctx.textBaseline = 'top';
   ctx.fillText(noteName(midi), 6, 4);
 }
+
+/* --------------------------------------------------------------------- ott */
+
+/** dB of gain reduction (or lift) at the meter's top and bottom. */
+const OTT_RANGE_DB = 24;
+
+/*
+ * The OTT's meters, one column per band (low, mid, high): the gain the band's
+ * compressor applies right now - its output over its input, which Vital
+ * measures before the band's GAIN and DEPTH - as a bar from the centre line,
+ * violet down where it compresses, cyan up where it lifts quiet parts; and a
+ * thin bar on the left, the band's input level from -60 to 0 dBFS. Empty
+ * until the engine reports levels (the plugin and the phone).
+ */
+export function drawOtt(d: Display): void {
+  clear(d);
+  const { ctx, width: w, height: h } = d;
+  const levels = engine.ott;
+  const column = w / 3;
+  const mid = h / 2;
+  const half = h / 2 - 2;
+  for (let band = 0; band < 3; band++) {
+    const x = band * column;
+    ctx.fillStyle = 'rgba(100, 230, 255, 0.06)';
+    ctx.fillRect(x + column * 0.3, 2, column * 0.55, h - 4);
+    const inMs = levels?.[2 * band] ?? 0;
+    const outMs = levels?.[2 * band + 1] ?? 0;
+    if (!get('ott.on') || inMs < 1e-10 || outMs <= 0) continue;
+    const gain = Math.max(-OTT_RANGE_DB, Math.min(OTT_RANGE_DB, 10 * Math.log10(outMs / inMs)));
+    const y = mid - (gain / OTT_RANGE_DB) * half;
+    ctx.fillStyle = gain < 0 ? VIOLET : CYAN;
+    ctx.fillRect(x + column * 0.3, Math.min(mid, y), column * 0.55, Math.abs(y - mid));
+    const level = Math.max(0, Math.min(1, (10 * Math.log10(inMs) + 60) / 60));
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+    ctx.fillRect(x + column * 0.1, h - 2 - level * (h - 4), column * 0.1, level * (h - 4));
+  }
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.3)';
+  ctx.fillRect(0, mid - 0.5, w, 1);
+}

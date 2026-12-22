@@ -1749,3 +1749,48 @@ body[data-mode='phone'] .toast {
   .drums__cell { height: 32px; }
   .drums__rowhead .drums__label { width: 54px; }
 }
+
+/* The OTT page (docs/design/riddim-04-grit.md): one panel across the rack -
+   the globals, the meters, then a group per band. */
+.app .fx--ottpage {
+  grid-column: 1 / -1;
+}
+.ott {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.ott__group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ott__band {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-left: 12px;
+  border-left: 1px solid var(--chip-border);
+}
+.ott__label {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+}
+.ott__meter {
+  width: 84px;
+  flex: none;
+}
+.m .ott {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.m .ott__band {
+  padding-left: 0;
+  border-left: 0;
+}
+/* .m .display is full width, but the meter's canvas is sized while its page
+   is hidden (resizeDisplay reads clientWidth 0): it keeps its 84 px. */
+.m .display.ott__meter {
+  width: 84px;
+}

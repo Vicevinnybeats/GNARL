@@ -12,15 +12,39 @@
  *
  * You should have received a copy of the GNU General Public License
  * along with vital.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ * Modified by Gnarl Audio, 2026: In and Out gain, adjustable crossovers
+ * (docs/design/riddim-04-grit.md).
  */
 
 #include "compressor_module.h"
 
 #include "compressor.h"
 
-namespace vital {
+#include <cmath>
 
-  CompressorModule::CompressorModule() : SynthModule(0, kNumOutputs), compressor_(nullptr) { }
+namespace vital {
+  namespace {
+    // 0 dB is exactly 1, so a gain left at 0 dB is a straight wire.
+    force_inline mono_float gainMult(mono_float db) {
+      return db == 0.0f ? 1.0f : std::pow(10.0f, db * (1.0f / 20.0f));
+    }
+
+    // A crossover is stored as log2 Hz. Its default is log2 of Vital's fixed
+    // frequency, and exp2 of that lands within a rounding of it: snap, so a
+    // patch at the default filters with exactly Vital's coefficients. The cap
+    // keeps the bilinear warp below Nyquist at any rate.
+    force_inline mono_float crossoverHz(mono_float log2_hz, mono_float vital_hz, mono_float sample_rate) {
+      mono_float hz = std::exp2(log2_hz);
+      if (std::abs(hz - vital_hz) < 0.01f)
+        return vital_hz;
+      return std::min(hz, 0.45f * sample_rate);
+    }
+  } // namespace
+
+  CompressorModule::CompressorModule() : SynthModule(0, kNumOutputs), compressor_(nullptr),
+      input_gain_(nullptr), output_gain_(nullptr), low_cutoff_(nullptr), high_cutoff_(nullptr),
+      input_mult_(1.0f), output_mult_(1.0f), gains_started_(false) { }
 
   CompressorModule::~CompressorModule() {
   }
@@ -43,6 +67,11 @@ namespace vital {
     Output* compressor_high_gain = createMonoModControl("compressor_high_gain");
 
     Value* compressor_enabled_bands = createBaseControl("compressor_enabled_bands");
+
+    input_gain_ = createMonoModControl("compressor_input_gain");
+    output_gain_ = createMonoModControl("compressor_output_gain");
+    low_cutoff_ = createBaseControl("compressor_low_cutoff");
+    high_cutoff_ = createBaseControl("compressor_high_cutoff");
 
     Value* compressor_low_upper_ratio = createBaseControl("compressor_low_upper_ratio");
     Value* compressor_band_upper_ratio = createBaseControl("compressor_band_upper_ratio");
@@ -90,18 +119,66 @@ namespace vital {
     compressor_->setSampleRate(sample_rate);
   }
 
+  void CompressorModule::setOversampleAmount(int oversample) {
+    gained_input_.ensureBufferSize(kMaxBufferSize * oversample);
+    SynthModule::setOversampleAmount(oversample);
+  }
+
   void CompressorModule::processWithInput(const poly_float* audio_in, int num_samples) {
     SynthModule::process(num_samples);
-    compressor_->processWithInput(audio_in, num_samples);
+
+    mono_float sample_rate = getSampleRate();
+    compressor_->setCrossovers(
+        crossoverHz(low_cutoff_->value(), MultibandCompressor::kDefaultLowCrossover, sample_rate),
+        crossoverHz(high_cutoff_->value(), MultibandCompressor::kDefaultHighCrossover, sample_rate));
+
+    // The first block after a start or reset begins at the targets, so its
+    // sound does not depend on its length.
+    mono_float target_in = gainMult(input_gain_->buffer[0][0]);
+    mono_float target_out = gainMult(output_gain_->buffer[0][0]);
+    if (!gains_started_) {
+      input_mult_ = target_in;
+      output_mult_ = target_out;
+      gains_started_ = true;
+    }
+
+    const poly_float* source = audio_in;
+    if (input_mult_ != 1.0f || target_in != 1.0f) {
+      mono_float mult = input_mult_;
+      mono_float delta = (target_in - input_mult_) * (1.0f / num_samples);
+      poly_float* gained = gained_input_.buffer;
+      for (int i = 0; i < num_samples; ++i) {
+        mult += delta;
+        gained[i] = audio_in[i] * mult;
+      }
+      source = gained;
+    }
+    input_mult_ = target_in;
+
+    compressor_->processWithInput(source, num_samples);
+
+    if (output_mult_ != 1.0f || target_out != 1.0f) {
+      mono_float mult = output_mult_;
+      mono_float delta = (target_out - output_mult_) * (1.0f / num_samples);
+      poly_float* audio_out = output(kAudio)->buffer;
+      for (int i = 0; i < num_samples; ++i) {
+        mult += delta;
+        audio_out[i] *= mult;
+      }
+    }
+    output_mult_ = target_out;
   }
 
   void CompressorModule::enable(bool enable) {
     SynthModule::enable(enable);
-    if (!enable)
+    if (!enable) {
       compressor_->reset(constants::kFullMask);
+      gains_started_ = false;
+    }
   }
 
   void CompressorModule::hardReset() {
     compressor_->reset(constants::kFullMask);
+    gains_started_ = false;
   }
 } // namespace vital

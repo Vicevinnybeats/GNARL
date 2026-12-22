@@ -12,6 +12,8 @@
  *
  * You should have received a copy of the GNU General Public License
  * along with vital.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ * Modified by Gnarl Audio, 2026: adjustable crossovers.
  */
 
 #pragma once
@@ -127,6 +129,15 @@ namespace vital {
       virtual void processWithInput(const poly_float* audio_in, int num_samples) override;
       void setSampleRate(int sample_rate) override;
       void reset(poly_mask reset_mask) override;
+
+      // GNARL: the adjustable crossovers (docs/design/riddim-04-grit.md).
+      // Vital fixed them at kDefaultLowCrossover and kDefaultHighCrossover.
+      static constexpr mono_float kDefaultLowCrossover = 120.0f;
+      static constexpr mono_float kDefaultHighCrossover = 2500.0f;
+      void setCrossovers(mono_float low_hz, mono_float high_hz) {
+        low_band_filter_.setCutoff(low_hz);
+        band_high_filter_.setCutoff(high_hz);
+      }
 
     protected:
       void packFilterOutput(LinkwitzRileyFilter* filter, int num_samples, poly_float* dest);

@@ -803,3 +803,9 @@
 802	55354	Wobble Retrigger
 803	55355	Wobble Tempo
 804	55356	Wobble Wheel Tempo
+805	55357	Compressor After Distortion
+806	55358	Compressor High Crossover
+807	55359	Compressor Input Gain
+808	55360	Compressor Low Crossover
+809	55361	Compressor Output Gain
+810	55383	Distortion Oversampling

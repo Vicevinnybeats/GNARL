@@ -122,6 +122,7 @@ function createGnarlEngine(wasmBytes, sampleRate) {
     process: (n) => floats(x.gnarl_process(n), 2 * n),
     scope: () => floats(x.gnarl_scope(), 256),
     wobblePhase: () => x.gnarl_wobble_phase(),
+    ottLevels: () => floats(x.gnarl_ott_levels(), 6),
     /** kind: 0 sine, 1 square, 2 drawn (points 0..1, one per step). */
     wobbleShape(kind, points = []) {
       floats(x.gnarl_scratch(), points.length).set(points);

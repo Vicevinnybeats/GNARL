@@ -456,6 +456,34 @@ namespace vital {
       ValueDetails::kLinear, false, "%", "Wobble Amount", nullptr },
     { "wobble_wheel_tempo", 0x01000D, 0.0, 14.0, 0.0, 0.0, 1.0,
       ValueDetails::kIndexed, false, "", "Wobble Wheel Tempo", strings::kWobbleWheelTempoNames },
+
+    // GNARL: the grit chain (docs/design/riddim-04-grit.md). 0x01000E sorts
+    // after the wobble's.
+    // distortion_oversampling: 1x/2x/4x around the drive and fold curves, on
+    //   top of the engine's own oversampling. 1x is the chain as it was.
+    // compressor_input_gain / compressor_output_gain: OTT's In and Out, in dB,
+    //   around the whole multiband (Out after DEPTH, as OTT's is). Block rate,
+    //   ramped across the block. 0 dB is a straight wire.
+    // compressor_low_cutoff / compressor_high_cutoff: the crossovers, stored
+    //   as log2 Hz (kExponential: the host shows Hz, a knob turns in octaves).
+    //   Their defaults are Vital's fixed 120 Hz and 2500 Hz. Block rate; the
+    //   ranges do not overlap, so the low crossover is always the lower.
+    // compressor_after_distortion: the OTT runs straight after the drive
+    //   chain, wherever effect_chain_order puts it - the grit chain's order.
+    //   On for NEW patches; a patch saved without this name keeps Vital's
+    //   order (gnarl_migrations.h).
+    { "distortion_oversampling", 0x01000E, 0.0, 2.0, 0.0, 0.0, 1.0,
+      ValueDetails::kIndexed, false, "", "Distortion Oversampling", strings::kOversamplingNames },
+    { "compressor_input_gain", 0x01000E, -30.0, 30.0, 0.0, 0.0, 1.0,
+      ValueDetails::kLinear, false, " dB", "Compressor Input Gain", nullptr },
+    { "compressor_output_gain", 0x01000E, -30.0, 30.0, 0.0, 0.0, 1.0,
+      ValueDetails::kLinear, false, " dB", "Compressor Output Gain", nullptr },
+    { "compressor_low_cutoff", 0x01000E, 5.321928095, 9.643856190, 6.906890596, 0.0, 1.0,
+      ValueDetails::kExponential, false, " Hz", "Compressor Low Crossover", nullptr },
+    { "compressor_high_cutoff", 0x01000E, 9.965784285, 13.550746785, 11.287712380, 0.0, 1.0,
+      ValueDetails::kExponential, false, " Hz", "Compressor High Crossover", nullptr },
+    { "compressor_after_distortion", 0x01000E, 0.0, 1.0, 1.0, 0.0, 1.0,
+      ValueDetails::kIndexed, false, "", "Compressor After Distortion", strings::kOffOnNames },
   };
 
   const ValueDetails ValueDetailsLookup::env_parameter_list[] = {

@@ -810,3 +810,29 @@ the merge commit forward: `git log 7651809..`.
   STEP 4/8/16, RAMP, YOI and BOUNCE. A library shape reaches the engine as
   LineGenerator points: `gnarlWobbleShape {kind: 'line', line}` in
   `web_panel.cpp`, `gnarl_wobble_line` in the browser engine.
+
+## 2026-12-22 - The grit chain: DIST -> FOLD -> CRUSH -> OTT
+
+- `compressor_after_distortion` (ORDER GRIT / FREE): the multiband
+  compressor runs straight after the distortion rather than where Vital's
+  effect order puts it (`ReorderableEffectChain::processEffect`). On for a
+  new patch; off for a patch saved before it (`applyLegacyDefaults`), so old
+  patches keep Vital's order.
+- `distortion_oversampling` (1X/2X/4X): the drive stage's curves (soft, hard,
+  linear fold, sine fold, TUBE) and FOLD run at 2x or 4x through polyphase
+  IIR halfband filters (`HalfbandStage`, `CurveOversampler` in
+  `distortion_module.h`). The dry of each stage's MIX goes through the same
+  filters, so a MIX below 100% does not comb. Bit crush and downsample are
+  not oversampled.
+- The OTT: `compressor_input_gain` and `compressor_output_gain` (-30 to
+  +30 dB), and adjustable crossovers `compressor_low_cutoff` (40-800 Hz) and
+  `compressor_high_cutoff` (1-12 kHz), which Vital fixed at 120 Hz and
+  2.5 kHz (`MultibandCompressor::setCrossovers`;
+  `LinkwitzRileyFilter::setCutoff` recomputes only on a change).
+- The panel: the DRIVE page is GRIT (DIST with its 1X/2X/4X, FOLD, CRUSH,
+  OTT); a new OTT page has IN, DEPTH, TIME (attack and release together),
+  OUT, both crossovers, DOWN/UP/GAIN per band and a meter per band: gain
+  reduction from Vital's band levels, which every frame now carries
+  (`web_panel.cpp`, `gnarl_ott_levels` in the browser engine).
+- `tests/test_grit.py` (docs/design/riddim-04-grit.md). Every committed
+  patch renders byte-identically to the build before.

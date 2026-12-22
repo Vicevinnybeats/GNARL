@@ -20,7 +20,7 @@ import { GENERATOR_BASES } from './generate';
 import type { Generated } from './generate';
 import { decodeAudio, detectMidi, flNoteName, judgeTimbres, MATCH_BASE, matchSound, trimToWob } from './match/match';
 import { levelTimbre, pickTimbres, varyTimbre } from './riddim/timbre';
-import { drawEnvelope, drawOsc, drawScope, drawSub, drawVowel, drawWobble, setDrawnPoint, setPreviewBpm, DRAWN_STEPS } from './draw';
+import { drawEnvelope, drawOtt, drawOsc, drawScope, drawSub, drawVowel, drawWobble, setDrawnPoint, setPreviewBpm, DRAWN_STEPS } from './draw';
 import { engine, engineViews } from './engine';
 import { headerMark, mountLogo } from './logo';
 import {
@@ -1370,6 +1370,13 @@ function wobbleAside(): HTMLElement {
 
 /* ---------------------------------------------------------------------- fx */
 
+/** A page of the rack: slots, or one panel of its own (the OTT's). */
+interface FxPage {
+  label: string;
+  slots: readonly FxSlot[];
+  build?: () => HTMLElement;
+}
+
 interface FxSlot {
   slot: string;
   title: string;
@@ -1384,18 +1391,21 @@ interface FxSlot {
 // Every effect the panel shows, in pages: the drive chain GNARL built
 // (docs/design/phase2-07-drive-chain.md), then Vital's own effects
 // (docs/design/phase2-10-fx.md). The numbers name a slot, not the signal
-// order: the engine runs chorus, OTT, delay, the drive chain, EQ, flanger,
-// phaser, reverb.
-const FX_PAGES: readonly { label: string; slots: readonly FxSlot[] }[] = [
+// order. GRIT is the grit chain (docs/design/riddim-04-grit.md): the drive
+// chain, then the OTT straight after it while ORDER is GRIT; otherwise the
+// engine runs chorus, OTT, delay, the drive chain, EQ, flanger, phaser,
+// reverb. OTT is the multiband in full.
+const FX_PAGES: readonly FxPage[] = [
   {
-    label: 'DRIVE',
+    label: 'GRIT',
     slots: [
-      { slot: 'dist', title: 'DIST', knobs: ['dist.drive', 'dist.mix'], choices: ['dist.mode'] },
+      { slot: 'dist', title: 'DIST', knobs: ['dist.drive', 'dist.mix'], choices: ['dist.mode', 'dist.os'], header: true },
       { slot: 'fold', title: 'FOLD', knobs: ['fold.amount', 'fold.mix'], choices: ['fold.mode'] },
       { slot: 'crush', title: 'CRUSH', knobs: ['crush.bits', 'crush.rate'], choices: ['crush.mode'] },
       { slot: 'ott', title: 'OTT', knobs: ['ott.depth', 'ott.time'], choices: ['ott.mode'] },
     ],
   },
+  { label: 'OTT', slots: [], build: () => ottPanel() },
   {
     label: 'MOD',
     slots: [
@@ -1627,11 +1637,54 @@ function delayLine(): HTMLElement {
   );
 }
 
-/** The effects behind page buttons: DRIVE, MOD, SPACE. */
+/*
+ * The OTT in full (docs/design/riddim-04-grit.md): IN, DEPTH, TIME, OUT and
+ * the two crossovers; the meters; and per band DOWN (downward compression),
+ * UP (upward) and GAIN. ORDER GRIT runs it straight after the drive chain.
+ */
+const OTT_BANDS = [
+  { band: 'low', label: 'LOW' },
+  { band: 'band', label: 'MID' },
+  { band: 'high', label: 'HIGH' },
+] as const;
+
+function ottPanel(): HTMLElement {
+  const meter = display(84, 56, 'ott__meter');
+  addDisplay(meter, () => drawOtt(meter));
+  return panel(
+    {
+      title: 'OTT MULTIBAND',
+      power: 'ott.on',
+      cls: 'fx fx--ottpage',
+      aside: el(
+        'div',
+        'fx__aside',
+        choiceRow('ott.order', { cls: 'chips--cycle' }),
+        choiceRow('ott.mode', { cls: 'chips--cycle' }),
+      ),
+    },
+    el(
+      'div',
+      'ott',
+      el('div', 'ott__group', ...['ott.in', 'ott.depth', 'ott.time', 'ott.out', 'ott.lowx', 'ott.highx'].map((id) => knob(id))),
+      meter.root,
+      ...OTT_BANDS.map(({ band, label }) =>
+        el(
+          'div',
+          'ott__band',
+          el('span', 'field ott__label', label),
+          el('div', 'ott__group', knob(`ott.${band}.down`), knob(`ott.${band}.up`), knob(`ott.${band}.gain`)),
+        ),
+      ),
+    ),
+  );
+}
+
+/** The effects behind page buttons: GRIT, OTT, MOD, SPACE. */
 function fxRack(): { nav: HTMLElement; pages: HTMLElement } {
   let index = 0;
   const pages = FX_PAGES.map((page) =>
-    el('div', 'fxrack__page', ...page.slots.map((fx) => fxPanel(++index, fx))),
+    el('div', 'fxrack__page', ...(page.build ? [page.build()] : page.slots.map((fx) => fxPanel(++index, fx)))),
   );
   const nav = el('nav', 'fxrack__nav chips');
   const buttons = FX_PAGES.map((page, i) => {

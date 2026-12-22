@@ -88,6 +88,7 @@ await page.evaluate(() => {
     if (f.tables) w.__seen.tables = f.tables;
     if (f.scope) w.__seen.scope = f.scope;
     if (f.curve) w.__seen.curve = f.curve;
+    if (f.ott) w.__seen.ott = f.ott;
   });
   backend.addEventListener('gnarlRoutes', (r) => (w.__seen.routes = r));
   backend.addEventListener('gnarlValues', (v) => Object.assign(w.__seen.values, v));
@@ -392,7 +393,9 @@ await page.waitForTimeout(600);
 const madeName = await page.evaluate(() => document.querySelector('.m .preset__name')?.textContent ?? '');
 const madeTable = (await seen()).tables?.[0];
 const madePeak = (await seen()).peak;
-check(/^[A-Z][a-z]+ [A-Za-z]+ \d+$/.test(madeName) && madeTable !== 'Init',
+// OSC 1 takes a new table 85% of the time; otherwise a new place in its own
+// table, and the sound is named "... Wob N" (riddim/timbre.ts).
+check(/^[A-Z][a-z]+ [A-Za-z]+ \d+$/.test(madeName) && (madeTable !== 'Init' || / Wob \d+$/.test(madeName)),
   `a tapped AI sound loads: "${madeName}", OSC 1 table ${madeTable}`);
 check(madePeak > 0.05 && madePeak < 1, `and plays its note: scope peak ${madePeak.toFixed(3)}`);
 await page.locator('.evolve .evolve__card').nth(0).locator('.evolve__pick').tap();
@@ -508,7 +511,7 @@ for (const [pageName, slots] of Object.entries(FX_ON)) {
 }
 // Each effect's PRESET button (src/fxpresets.ts) applies its next preset to
 // the engine and names it.
-await page.locator('.m .fxrack__nav .chip', { hasText: 'DRIVE' }).tap();
+await page.locator('.m .fxrack__nav .chip', { hasText: 'GRIT' }).tap();
 if ((await engineValue('distortion_on'))?.[0] !== 0) await page.locator('.m .fx--dist .panel__dot').tap();
 await page.waitForTimeout(150);
 check((await engineValue('distortion_on'))?.[0] === 0, 'DIST is off before its preset');
@@ -591,17 +594,48 @@ await page.locator('.m .fx--delay .chips--cycle[data-param="delay.style"] .chip[
 await page.waitForTimeout(200);
 v = await engineValue('delay_style');
 check(/stereo/i.test(v?.[1] ?? ''), `DELAY's style button steps MONO -> STEREO: ${JSON.stringify(v)}`);
-await page.locator('.m .fxrack__nav .chip', { hasText: 'DRIVE' }).tap();
+await page.locator('.m .fxrack__nav .chip', { hasText: 'GRIT' }).tap();
 // Vital gives distortion_mix and compressor_mix as bare 0..1 numbers; the
 // panel shows them as its other % knobs do.
 const readouts = await page.evaluate(() => ['dist.mix', 'ott.depth'].map((id) =>
   document.querySelector(`.m [data-param="${id}"] .knob__readout`)?.textContent));
 check(readouts.every((r) => /^\d+ %$/.test(r ?? '')), `DIST MIX and OTT DEPTH read as percentages: ${JSON.stringify(readouts)}`);
-const distBefore = await page.locator('.m .fx--dist .chips--cycle .chip[data-on="true"]').textContent();
-await page.locator('.m .fx--dist .chips--cycle .chip[data-on="true"]').tap();
+const distBefore = await page.locator('.m .fx--dist [data-param="dist.mode"] .chip[data-on="true"]').textContent();
+await page.locator('.m .fx--dist [data-param="dist.mode"] .chip[data-on="true"]').tap();
 await page.waitForTimeout(200);
-const distAfter = await page.locator('.m .fx--dist .chips--cycle .chip[data-on="true"]').textContent();
+const distAfter = await page.locator('.m .fx--dist [data-param="dist.mode"] .chip[data-on="true"]').textContent();
 check(distBefore !== distAfter, `DIST's mode button steps: ${distBefore} -> ${distAfter}`);
+// The OTT page on the real engine (docs/design/riddim-04-grit.md): ORDER
+// GRIT on a new patch, IN reaching the engine, and the band levels the
+// meters draw arriving in every frame while a note plays.
+{
+  await page.locator('.m .fxrack__nav .chip', { hasText: /^OTT$/ }).tap();
+  const ottPanel = page.locator('.m .fx--ottpage');
+  const wasOff = (await ottPanel.getAttribute('data-off')) === 'true';
+  if (wasOff) await page.locator('.m .fx--ottpage .panel__dot').tap();
+  await page.waitForTimeout(150);
+  check((await ottPanel.getAttribute('data-off')) === 'false', 'the OTT page has its own switch, and it is on');
+  const order = await page.locator('.m .fx--ottpage [data-param="ott.order"] .chip[data-on="true"]').textContent();
+  check(order === 'GRIT', `the patch runs the OTT after the drive chain: ORDER ${order}`);
+  await page.locator('.m .fx--ottpage [data-param="ott.in"]').focus();
+  for (let i = 0; i < 5; i += 1) await page.keyboard.press('ArrowUp');
+  await page.waitForTimeout(200);
+  v = await engineValue('compressor_input_gain');
+  check(/dB/.test(v?.[1] ?? '') && parseFloat(v[1]) > 0, `IN reaches the engine: ${JSON.stringify(v)}`);
+  await page.evaluate(() => (window.__seen.ott = null));
+  await page.evaluate(() => window.__JUCE__.backend.emitEvent('gnarlNote', { note: 36, on: true }));
+  await page.waitForTimeout(600);
+  const ott = (await seen()).ott;
+  await page.evaluate(() => window.__JUCE__.backend.emitEvent('gnarlNote', { note: 36, on: false }));
+  await page.waitForTimeout(300);
+  check(Array.isArray(ott) && ott.length === 6 && ott[0] > 1e-6 && ott[1] > 1e-6,
+    `with a note held, frames carry the OTT's band levels: ${JSON.stringify(ott?.map((x) => Number(x.toExponential(2))))}`);
+  // As it was: IN back to 0 dB (a double-click is the default), the switch.
+  await page.locator('.m .fx--ottpage [data-param="ott.in"] .knob__dial').dblclick();
+  if (wasOff) await page.locator('.m .fx--ottpage .panel__dot').tap();
+  await page.waitForTimeout(150);
+  await page.locator('.m .fxrack__nav .chip', { hasText: 'GRIT' }).tap();
+}
 // Back off, so what follows hears the patch it expects.
 for (const [pageName, slots] of Object.entries(FX_ON)) {
   await page.locator('.m .fxrack__nav .chip', { hasText: pageName }).tap();

@@ -62,7 +62,7 @@
 //   here -> page   gnarlValues {name: [value, text]}     only what changed
 //                  gnarlRoutes [{source, destination, amount}]  the matrix,
 //                                               whenever it changes
-//                  gnarlFrame {scope, wobblePhase, preset, curve?, tables?}
+//                  gnarlFrame {scope, wobblePhase, ott, preset, curve?, tables?}
 //                  gnarlPresetSaved {name, json}  json is empty when saving
 //                                               is not allowed (the licence)
 //                  gnarlPresetFiles {presets, folder, saved, error}  the
@@ -803,6 +803,20 @@ void WebPanel::timerCallback() {
       wobble_phase = vital::utils::decodePhaseAndVoice(encoded).first[0];
   }
   frame->setProperty("wobblePhase", wobble_phase);
+
+  // The OTT's band levels for its meters: mean squares in and out of each
+  // band, the louder channel, as Vital's compressor editor reads them.
+  static const char* const kOttLevels[] = {
+    "compressor_low_input", "compressor_low_output", "compressor_band_input",
+    "compressor_band_output", "compressor_high_input", "compressor_high_output"
+  };
+  Array<var> ott;
+  for (const char* name : kOttLevels) {
+    const vital::StatusOutput* status = synth_.getStatusOutput(name);
+    vital::poly_float value = status ? status->value() : vital::poly_float(0.0f);
+    ott.add(std::max(value[0], value[1]));
+  }
+  frame->setProperty("ott", ott);
 
   String preset_name = synth_.getPresetName();
   if (preset_name != last_preset_name_ || curve_changed_) {

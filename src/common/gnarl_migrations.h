@@ -19,9 +19,12 @@ namespace gnarl {
   //
   // wobble_retrigger: new patches restart the wobble on each note; every
   // patch before 1.0.7 had it locked to the transport grid.
+  // compressor_after_distortion: new patches run the OTT straight after the
+  // drive chain; every older patch ran the effects in its own saved order.
   inline void applyLegacyDefaults(nlohmann::json& settings) {
     static const struct { const char* name; float value; } kLegacy[] = {
       { "wobble_retrigger", 0.0f },
+      { "compressor_after_distortion", 0.0f },
     };
     if (!settings.is_object())
       return;

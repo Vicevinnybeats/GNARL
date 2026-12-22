@@ -549,6 +549,21 @@ extern "C" {
     return scratch;
   }
 
+  // The OTT's band levels for its meters (WebPanel): mean squares in and out
+  // of each band, the louder channel, as Vital's compressor editor reads them.
+  EMSCRIPTEN_KEEPALIVE float* gnarl_ott_levels() {
+    static const char* const kNames[] = {
+      "compressor_low_input", "compressor_low_output", "compressor_band_input",
+      "compressor_band_output", "compressor_high_input", "compressor_high_output"
+    };
+    for (int i = 0; i < 6; ++i) {
+      const vital::StatusOutput* status = engine->getStatusOutput(kNames[i]);
+      vital::poly_float value = status ? status->value() : vital::poly_float(0.0f);
+      scratch[i] = std::max(value[0], value[1]);
+    }
+    return scratch;
+  }
+
   // Where the wobble is, or -1 when no voice is playing (WebPanel).
   EMSCRIPTEN_KEEPALIVE float gnarl_wobble_phase() {
     const vital::StatusOutput* phase = engine->getStatusOutput("wobble_phase");

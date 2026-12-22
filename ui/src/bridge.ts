@@ -48,6 +48,7 @@ interface ConnectResult {
 interface Frame {
   scope?: number[];
   wobblePhase?: number;
+  ott?: number[];
   preset?: string;
   curve?: number[];
   tables?: string[];
@@ -422,6 +423,12 @@ function sendWobbleShape(): void {
 
 let boundNames: ReadonlySet<string> = new Set();
 
+/** A control's `also` names (params.ts) that the engine has: sent, never read back. */
+const ALSO_NAMES = PARAMS.flatMap((p) => p.also ?? []);
+function alsoNames(id: string): readonly string[] {
+  return (PARAM_BY_ID.get(id)?.also ?? []).filter((name) => boundNames.has(name));
+}
+
 function receiveValues(values: Record<string, Entry>): void {
   let wobble = false;
   let filter = false;
@@ -495,6 +502,7 @@ let lastPreset: string | null = null;
 function receiveFrame(frame: Frame): void {
   if (frame.scope) engine.scope = Float32Array.from(frame.scope);
   if (typeof frame.wobblePhase === 'number') engine.wobblePhase = frame.wobblePhase;
+  if (frame.ott) engine.ott = frame.ott;
   if (frame.curve) engine.curve = frame.curve;
   if (frame.tables) {
     engine.tables = [frame.tables[0] ?? null, frame.tables[1] ?? null];
@@ -644,7 +652,7 @@ export async function connect(): Promise<void> {
   });
 
   buildBindings();
-  const names = [...new Set([...byName.keys(), ...WOBBLE_NAMES, ...FILTER_NAMES, ...FLAG_NAMES, ...DELAY_NAMES, ...LFO_NAMES, ...RATE_NAMES, ...VOLUME_DESTS, 'osc_2_on'])];
+  const names = [...new Set([...byName.keys(), ...WOBBLE_NAMES, ...FILTER_NAMES, ...FLAG_NAMES, ...DELAY_NAMES, ...LFO_NAMES, ...RATE_NAMES, ...VOLUME_DESTS, ...ALSO_NAMES, 'osc_2_on'])];
   const result = await connectWithRetry(names);
   steps = result.steps;
   if (result.preset !== undefined) lastPreset = engine.preset = result.preset;
@@ -685,12 +693,14 @@ export async function connect(): Promise<void> {
     const b = activeBinding(id);
     if (!b || !boundNames.has(b.name)) return;
     const host = b.toHost(value);
-    if (host !== null) send('gnarlSet', { name: b.name, value: host });
+    if (host === null) return;
+    send('gnarlSet', { name: b.name, value: host });
+    for (const name of alsoNames(id)) send('gnarlSet', { name, value: host });
   });
   onGesture((id, begin) => {
     const active = activeBinding(id);
     const names = id === 'wobble.depth' ? WOBBLE_NAMES : active && boundNames.has(active.name) ? [active.name] : [];
-    for (const name of names) send('gnarlGesture', { name, begin });
+    for (const name of [...names, ...alsoNames(id)]) send('gnarlGesture', { name, begin });
   });
   drawnListeners.add(() => get('wobble.shape') === DRAW_SHAPE && sendWobbleShape());
   setNoteSink((note, on) => send('gnarlNote', { note, on }));

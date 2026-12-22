@@ -46,6 +46,8 @@ namespace vital {
 
     protected:
       SynthModule* createEffectModule(int index);
+      // Runs one effect if it is on and moves audio_in to its output.
+      void processEffect(int index, const poly_float*& audio_in, int num_samples);
 
       const StereoMemory* equalizer_memory_;
       const Output* beats_per_second_;
@@ -54,6 +56,8 @@ namespace vital {
       Value* effects_on_[constants::kNumEffects];
       int effect_order_[constants::kNumEffects];
       float last_order_;
+      // GNARL: compressor_after_distortion, the grit chain's fixed order.
+      Value* compressor_after_distortion_;
 
       JUCE_LEAK_DETECTOR(ReorderableEffectChain)
   };

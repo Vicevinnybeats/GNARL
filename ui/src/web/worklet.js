@@ -178,7 +178,11 @@ class GnarlProcessor extends AudioWorkletProcessor {
     }
     if (changed) this.port.postMessage({ type: 'event', id: 'gnarlValues', payload: changed });
 
-    const frame = { scope: Array.from(engine.scope()), wobblePhase: engine.wobblePhase() };
+    const frame = {
+      scope: Array.from(engine.scope()),
+      wobblePhase: engine.wobblePhase(),
+      ott: Array.from(engine.ottLevels()),
+    };
     if (this.curveChanged) {
       frame.curve = engine.wobbleCurve();
       this.curveChanged = false;

@@ -12,7 +12,7 @@
  * not scattered through the widgets.
  */
 
-export type Unit = '%' | 'st' | 'x' | 'db' | 'hz' | 'ms' | 'bits' | 'deg' | 'raw';
+export type Unit = '%' | 'st' | 'x' | 'db' | 'hz' | 'ms' | 'bits' | 'deg' | 'raw' | 'gain' | 'log2hz';
 
 export interface Param {
   readonly id: string;
@@ -32,6 +32,11 @@ export interface Param {
    * has nothing for the control. Absent: the same name in every model.
    */
   readonly formant?: string | null;
+  /**
+   * More engine names the control SENDS to, with the same host value: OTT's
+   * TIME is Vital's attack and release together. Only `vital` is read back.
+   */
+  readonly also?: readonly string[];
 }
 
 const P = (
@@ -42,7 +47,7 @@ const P = (
   unit: Unit = '%',
   min = 0,
   max = 1,
-  extra: Partial<Pick<Param, 'bipolar' | 'step' | 'formant'>> = {},
+  extra: Partial<Pick<Param, 'bipolar' | 'step' | 'formant' | 'also'>> = {},
 ): Param => ({ id, label, min, max, def, unit, vital, ...extra });
 
 const osc = (n: 1 | 2, wt: number, warp: number, fm: number): Param[] => [
@@ -98,7 +103,24 @@ export const PARAMS: readonly Param[] = [
   P('crush.bits', 'BITS', 8, 'distortion_crush_bits', 'bits', 1, 16, { step: 1 }),
   P('crush.rate', 'RATE', 0, 'distortion_crush_rate'),
   P('ott.depth', 'DEPTH', 0.45, 'compressor_mix'),
-  P('ott.time', 'TIME', 0.5, 'compressor_attack'),
+  // OTT's TIME: Vital's attack and release, moved together.
+  P('ott.time', 'TIME', 0.5, 'compressor_attack', '%', 0, 1, { also: ['compressor_release'] }),
+  // The grit chain's OTT page (docs/design/riddim-04-grit.md), in the
+  // engine's own units: IN and OUT in dB around the whole multiband, the
+  // crossovers as log2 Hz, and per band DOWN (Vital's upper ratio: downward
+  // compression above the upper threshold), UP (the lower ratio: upward
+  // compression below the lower threshold; negative expands) and GAIN.
+  P('ott.in', 'IN', 0, 'compressor_input_gain', 'gain', -30, 30, { bipolar: true }),
+  P('ott.out', 'OUT', 0, 'compressor_output_gain', 'gain', -30, 30, { bipolar: true }),
+  P('ott.lowx', 'LOW X', Math.log2(120), 'compressor_low_cutoff', 'log2hz', Math.log2(40), Math.log2(800)),
+  P('ott.highx', 'HIGH X', Math.log2(2500), 'compressor_high_cutoff', 'log2hz', Math.log2(1000), Math.log2(12000)),
+  ...(['low', 'band', 'high'] as const).flatMap((band) => [
+    P(`ott.${band}.down`, 'DOWN', { low: 0.9, band: 0.857, high: 1 }[band], `compressor_${band}_upper_ratio`),
+    P(`ott.${band}.up`, 'UP', 0.8, `compressor_${band}_lower_ratio`, '%', -1, 1, { bipolar: true }),
+    P(`ott.${band}.gain`, 'GAIN', { low: 16.3, band: 11.7, high: 16.3 }[band], `compressor_${band}_gain`, 'gain', -30, 30, {
+      bipolar: true,
+    }),
+  ]),
 
   // Vital's other effects, bound as they are (docs/design/phase2-10-fx.md).
   // Knobs send the host's 0..1, so a default here is only the page's
@@ -232,6 +254,11 @@ export const CHOICES: readonly Choice[] = [
   // compressor_enabled_bands: 0 Multiband (three bands); 1 "Low Band", which
   // splits at the low crossover into two compressed bands - lows and the rest.
   { id: 'ott.mode', options: ['3-BAND', '2-BAND'], def: 0, vital: 'compressor_enabled_bands', values: [0, 1] },
+  // The grit chain's order: GRIT runs the OTT straight after the drive chain
+  // (compressor_after_distortion); FREE keeps the patch's effect order.
+  { id: 'ott.order', options: ['GRIT', 'FREE'], def: 0, vital: 'compressor_after_distortion', values: [1, 0] },
+  // The drive and fold curves' own oversampling, on top of the engine's.
+  { id: 'dist.os', options: ['1X', '2X', '4X'], def: 0, vital: 'distortion_oversampling', values: [0, 1, 2] },
   // Tempo-synced rates, Vital's kSyncedFrequencyNames: 3 = 8/1 (one sweep
   // in eight bars), 4 = 4/1, 6 = 1/1, 8 = 1/4, 9 = 1/8, 10 = 1/16. The first
   // option is the init patch's rate. A value with no button lights none.
@@ -339,6 +366,12 @@ export function formatValue(p: Param, v: number): string {
       // most of the travel: v^3 over 0..8 s.
       const ms = Math.pow(v, 3) * 8000;
       return ms >= 1000 ? `${(ms / 1000).toFixed(2)} s` : `${ms.toFixed(ms < 10 ? 1 : 0)} ms`;
+    }
+    case 'gain':
+      return `${v > 0 ? '+' : ''}${v.toFixed(1)} dB`;
+    case 'log2hz': {
+      const hz = Math.pow(2, v);
+      return hz >= 1000 ? `${(hz / 1000).toFixed(2)} kHz` : `${hz.toFixed(0)} Hz`;
     }
     case 'db': {
       const db = v <= 0.0001 ? -Infinity : 40 * Math.log10(v / 0.72);

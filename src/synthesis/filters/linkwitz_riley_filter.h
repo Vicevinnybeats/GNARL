@@ -12,6 +12,8 @@
  *
  * You should have received a copy of the GNU General Public License
  * along with vital.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ * Modified by Gnarl Audio, 2026: setCutoff, for adjustable crossovers.
  */
 
 #pragma once
@@ -42,6 +44,14 @@ namespace vital {
       void processWithInput(const poly_float* audio_in, int num_samples) override;
 
       void computeCoefficients();
+      // GNARL: the multiband's adjustable crossovers. Recomputes only on a
+      // change; called once per block on the audio thread (no allocation).
+      void setCutoff(mono_float cutoff) {
+        if (cutoff != cutoff_) {
+          cutoff_ = cutoff;
+          computeCoefficients();
+        }
+      }
       void setSampleRate(int sample_rate) override;
       void setOversampleAmount(int oversample_amount) override;
       void reset(poly_mask reset_mask) override;

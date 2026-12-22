@@ -14,7 +14,8 @@
  * along with vital.  If not, see <http://www.gnu.org/licenses/>.
  *
  * Modified by Gnarl Audio, 2026: the distortion slot runs while any stage
- * of GNARL's drive chain is on.
+ * of GNARL's drive chain is on; compressor_after_distortion runs the
+ * compressor straight after it (docs/design/riddim-04-grit.md).
  */
 
 #include "reorderable_effect_chain.h"
@@ -68,7 +69,8 @@ namespace vital {
 
   ReorderableEffectChain::ReorderableEffectChain(const Output* beats_per_second, const Output* keytrack) :
       vital::SynthModule(kNumInputs, 1), equalizer_memory_(nullptr),
-      beats_per_second_(beats_per_second), keytrack_(keytrack), last_order_(0.0f) {
+      beats_per_second_(beats_per_second), keytrack_(keytrack), last_order_(0.0f),
+      compressor_after_distortion_(nullptr) {
     for (int i = 0; i < constants::kNumEffects; ++i) {
       SynthModule* effect_module = createEffectModule(i);
       VITAL_ASSERT(effect_module);
@@ -81,6 +83,7 @@ namespace vital {
     }
 
     last_order_ = utils::encodeOrderToFloat(effect_order_, constants::kNumEffects);
+    compressor_after_distortion_ = createBaseControl("compressor_after_distortion");
   }
 
   SynthModule* ReorderableEffectChain::createEffectModule(int index) {
@@ -122,30 +125,42 @@ namespace vital {
       utils::decodeFloatToOrder(effect_order_, float_order, constants::kNumEffects);
     last_order_ = float_order;
 
+    // GNARL: with compressor_after_distortion on, the compressor leaves its
+    // own slot and runs straight after the distortion slot: the grit chain
+    // drive -> fold -> crush -> OTT, wherever the saved order put either.
+    bool after_distortion = compressor_after_distortion_->value() != 0.0f;
     for (int i = 0; i < constants::kNumEffects; ++i) {
-      VITAL_ASSERT(utils::isFinite(audio_in, num_samples));
-
       int index = effect_order_[i];
-      bool on = effects_on_[index]->value();
-      // GNARL: the distortion slot is a chain (drive, fold, crush) and runs
-      // while any stage is on; distortion_on switches only the drive stage.
-      if (index == constants::kDistortion) {
-        DistortionModule* distortion = static_cast<DistortionModule*>(effects_[index]);
-        distortion->setDriveStageOn(on);
-        on = on || distortion->chainStageOn();
-      }
-      bool enabled = effects_[index]->enabled();
-      if (on != enabled)
-        effects_[index]->enable(on);
-
-      if (on) {
-        effects_[index]->processWithInput(audio_in, num_samples);
-        audio_in = effects_[index]->output(0)->buffer;
-      }
+      if (after_distortion && index == constants::kCompressor)
+        continue;
+      processEffect(index, audio_in, num_samples);
+      if (after_distortion && index == constants::kDistortion)
+        processEffect(constants::kCompressor, audio_in, num_samples);
     }
 
     VITAL_ASSERT(utils::isFinite(audio_in, num_samples));
     utils::copyBuffer(output()->buffer, audio_in, num_samples);
+  }
+
+  void ReorderableEffectChain::processEffect(int index, const poly_float*& audio_in, int num_samples) {
+    VITAL_ASSERT(utils::isFinite(audio_in, num_samples));
+
+    bool on = effects_on_[index]->value();
+    // GNARL: the distortion slot is a chain (drive, fold, crush) and runs
+    // while any stage is on; distortion_on switches only the drive stage.
+    if (index == constants::kDistortion) {
+      DistortionModule* distortion = static_cast<DistortionModule*>(effects_[index]);
+      distortion->setDriveStageOn(on);
+      on = on || distortion->chainStageOn();
+    }
+    bool enabled = effects_[index]->enabled();
+    if (on != enabled)
+      effects_[index]->enable(on);
+
+    if (on) {
+      effects_[index]->processWithInput(audio_in, num_samples);
+      audio_in = effects_[index]->output(0)->buffer;
+    }
   }
 
   void ReorderableEffectChain::hardReset() {

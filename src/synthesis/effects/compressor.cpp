@@ -12,6 +12,8 @@
  *
  * You should have received a copy of the GNU General Public License
  * along with vital.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ * Modified by Gnarl Audio, 2026: adjustable crossovers.
  */
 
 #include "compressor.h"
@@ -164,7 +166,8 @@ namespace vital {
   }
 
   MultibandCompressor::MultibandCompressor() :
-      Processor(kNumInputs, kNumOutputs), low_band_filter_(120.0f), band_high_filter_(2500.0f),
+      Processor(kNumInputs, kNumOutputs), low_band_filter_(kDefaultLowCrossover),
+      band_high_filter_(kDefaultHighCrossover),
       low_band_compressor_(kLowAttackMs, kLowReleaseMs, kBandAttackMs, kBandReleaseMs),
       band_high_compressor_(kBandAttackMs, kBandReleaseMs, kHighAttackMs, kHighReleaseMs) {
     was_low_enabled_ = false;
