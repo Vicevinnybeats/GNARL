@@ -855,3 +855,11 @@ the merge commit forward: `git log 7651809..`.
   taller than the window, capped in the desktop panel's own pixels.
 - `tests/test_riddim_bank.py`; the bridge and web tests check the sheet
   (docs/design/riddim-05-bank.md).
+
+## 2026-12-23 - The GNARL Riddim bank in triplets
+
+- Yoi Formant, Metallic Comb, FM Growl and Minimal Riddim 2 wob in 1/8
+  triplets instead of straight 1/8s (the producer: "1/8T it's needed for
+  riddim"), re-levelled to -6 dBFS; seven of the nine wobs are 1/8T. Every
+  wob still within the AI's limits (moves 0.43-0.78, 4.5-8.7 dB from the
+  nearest reference); docs/design/riddim-05-bank.md.

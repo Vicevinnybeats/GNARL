@@ -63,14 +63,14 @@ const FILTER = { analog: 0, dirty: 1, ladder: 2, diode: 4, formant: 5, comb: 6 }
 export const RIDDIM_VOLUMES = {
   'Classic Wobble 1-4': 5276,
   'Triplet Riddim 1-8T': 4846,
-  'Yoi Formant': 4904,
-  'Metallic Comb': 5091,
+  'Yoi Formant': 4901,
+  'Metallic Comb': 5353,
   'Hard Square Riddim': 4896,
-  'FM Growl': 4755,
+  'FM Growl': 4752,
   'Resampled Bass': 4847,
   'Sub Only': 5571,
   'Minimal Riddim 1': 5621,
-  'Minimal Riddim 2': 5309,
+  'Minimal Riddim 2': 5200,
 };
 
 // Tempo indices (kSyncedFrequencyNames): 0 Freeze, 4 4/1, 7 1/2, 8 1/4.
@@ -369,15 +369,15 @@ function RIDDIM_BANK() {
         compressor_mix: 0.8 },
       extra: { wobble_smooth_time: -6 },
     }),
-    riddim('Yoi Formant', 'A talking yoi: the vowel filter swept by the yoi shape in 1/8s, on the Yoi table.', {
-      table: 'Yoi', frame: 80, rate: '1/8', shapeName: 'yoi',
+    riddim('Yoi Formant', 'A talking yoi: the vowel filter swept by the yoi shape in 1/8 triplets, on the Yoi table.', {
+      table: 'Yoi', frame: 80, rate: '1/8T', shapeName: 'yoi',
       wob: { vowel: 0.8, wt: 0.3 },
       filter: { filter_1_model: FILTER.formant, filter_1_style: 0, filter_1_formant_x: 0.2, filter_1_formant_y: 0.55,
         filter_1_formant_resonance: 0.85 },
       grit: { distortion_type: 0, distortion_drive: 16, compressor_mix: 0.7 },
     }),
-    riddim('Metallic Comb', 'Metal clusters through the comb filter, its pitch swept in 1/8s, a short flanger after.', {
-      table: 'Metal', frame: 96, rate: '1/8', shapeName: 'triangle',
+    riddim('Metallic Comb', 'Metal clusters through the comb filter, its pitch swept in 1/8 triplets, a short flanger after.', {
+      table: 'Metal', frame: 96, rate: '1/8T', shapeName: 'triangle',
       wob: { cutoff: 0.45, wt: 0.4 },
       filter: { filter_1_model: FILTER.comb, filter_1_style: 0, filter_1_cutoff: 64, filter_1_resonance: 0.7 },
       grit: { distortion_type: 0, distortion_drive: 10, compressor_mix: 0.7 },
@@ -390,8 +390,8 @@ function RIDDIM_BANK() {
       grit: { distortion_type: 1, distortion_drive: 18, distortion_crush_on: 1, distortion_crush_bits: 9,
         compressor_mix: 0.8 },
     }),
-    riddim('FM Growl', 'Osc 2 frequency-modulating osc 1, the FM swept in 1/8s: a growl that tears open.', {
-      table: 'FM', frame: 50, rate: '1/8', shapeName: 'sine',
+    riddim('FM Growl', 'Osc 2 frequency-modulating osc 1, the FM swept in 1/8 triplets: a growl that tears open.', {
+      table: 'FM', frame: 50, rate: '1/8T', shapeName: 'sine',
       wob: { fm: 0.55, wt: 0.3 },
       filter: { filter_1_model: FILTER.analog, filter_1_style: 1, filter_1_cutoff: 100, filter_1_resonance: 0.3 },
       grit: { distortion_type: 0, distortion_drive: 12, compressor_mix: 0.7 },
@@ -430,8 +430,8 @@ function RIDDIM_BANK() {
       grit: { distortion_type: 0, distortion_drive: 6, compressor_mix: 0.4 },
       extra: { osc_1_unison_voices: 1 },
     }),
-    riddim('Minimal Riddim 2', 'Minimal: a dry table sweep, the wob on the wavetable alone in 1/8s, light drive.', {
-      table: 'Growl', frame: 0, rate: '1/8', shapeName: 'ramp down',
+    riddim('Minimal Riddim 2', 'Minimal: a dry table sweep, the wob on the wavetable alone in 1/8 triplets, light drive.', {
+      table: 'Growl', frame: 0, rate: '1/8T', shapeName: 'ramp down',
       wob: { wt: 0.7 },
       grit: { distortion_type: 0, distortion_drive: 8, compressor_mix: 0.4 },
       extra: { osc_1_unison_voices: 1 },
