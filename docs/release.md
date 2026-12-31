@@ -37,7 +37,9 @@ The READMEs and the release notes are in `docs/release/`.
 
 Releases so far: `v1.0.6-beta.1` (first), `beta.2` (preset sheet closes,
 starting sounds), `beta.3` (effects rack), `beta.4` (the delay line). Each
-was followed by a push so the site redeployed with it.
+was followed by a push so the site redeployed with it. Latest:
+`v1.0.6-beta.36` (2026-12-31: the grit chain and the GNARL Riddim bank); its
+macOS job first went unstarted for want of a runner and was re-run.
 
 **The file names are a contract** between the workflow, the site and the
 deploy script. Rename one in all three places or not at all.
