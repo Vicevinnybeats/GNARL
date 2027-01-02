@@ -20,6 +20,7 @@ node ../tools/screenshot_site.mjs <output-directory>
 | `src/device.ts` | The 3D unit. Layout tables (modules, knobs, keys, screens) in the panel's 1600x900 pixels; live canvas screens; `setPose`, `setRate`, `setVowel`, `setHighlight`, `setAccent`, `setAudio` |
 | `src/main.ts` | Per-section poses (desktop and phone), scroll blending, the rate / vowel / grit controls, the sound shelf and its audio analyser |
 | `src/site.css` | The plugin's tokens (`#12092a`, `#5fe3ff`, `#b06bff`, chips) and the layout |
+| `src/themes.ts` | The skins: Violet (the plugin's own, default), Chrome, Acid, Infrared, Arctic - the unit's plate, materials, lights and screens, the page's colours and the sound colours, one table each |
 | `src/glyphs.ts` | The stroke font `tools/make_logo.py` builds the plugin's logo from |
 | `checkout.html`, `thanks.html` | Payment and the licence key page (`checkout.ts`, `thanks.ts`, own styles) |
 | `public/sounds/` | Clips GNARL rendered (`node tools/render_demos.mjs`) and `sounds.json` |
@@ -43,6 +44,16 @@ node ../tools/screenshot_site.mjs <output-directory>
 Every ease is `1 - exp(-rate * dt)`: time, not frames (CLAUDE.md §10). The
 page reports `window.gnarlSite.isSettled()` so the screenshot tool waits for
 the camera rather than for a guessed number of milliseconds.
+
+## Skins
+
+`src/themes.ts` holds one table per skin; `main.ts` picks `?theme=<id>`, then
+the last one chosen in the footer's SKIN row (localStorage), then Violet, and
+sets the table's `css` on `:root` and its `unit` on the unit
+(`device.setTheme` re-skins it in place). site.css carries Violet's values as
+defaults and reads everything else from variables, so a new skin is a new
+table and nothing more. A pale skin needs a matte plate (`plateRoughness`):
+at 0.62 the key light's glare washed Arctic's labels out.
 
 ## Fonts and the CSP
 

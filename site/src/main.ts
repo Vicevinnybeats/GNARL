@@ -18,6 +18,7 @@ import '@fontsource/jetbrains-mono/700.css';
 import './site.css';
 
 import { type Device, type ModuleName, type Pose, createDevice } from './device';
+import { DEFAULT_THEME, THEMES, type Theme, findTheme } from './themes';
 
 const phoneQuery = window.matchMedia('(max-width: 820px)');
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -65,8 +66,26 @@ const LIGHT: Partial<Record<PoseName, ModuleName | 'grit'>> = {
 
 /*  Whatever plays repaints the page: the accent is a CSS variable AND the
     unit's screens, so the two never disagree. Cyan is the plugin's own. */
-const ACCENTS = ['#5fe3ff', '#c7a1ff', '#ff6fd8', '#8dff9a', '#ffc46b', '#6f9bff'];
 const root = document.documentElement;
+
+/* ------------------------------------------------------------------ skin */
+
+/*  ?theme=<id> wins (a link can show one), then the last one picked in the
+    footer, then the plugin's own violet. */
+const SKIN_KEY = 'gnarl-skin';
+function storedSkin(): string | null {
+  try { return window.localStorage.getItem(SKIN_KEY); } catch { return null; }
+}
+let theme: Theme =
+  findTheme(new URLSearchParams(window.location.search).get('theme')) ?? findTheme(storedSkin()) ?? DEFAULT_THEME;
+let ACCENTS = theme.accents;
+
+function paintPage(t: Theme): void {
+  for (const [name, value] of Object.entries(t.css)) root.style.setProperty(name, value);
+  root.dataset.theme = t.id;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t.css['--bg'] ?? '#12092a');
+}
+paintPage(theme);
 
 function setAccent(device: Device | null, hex: string): void {
   root.style.setProperty('--accent', hex);
@@ -76,7 +95,8 @@ function setAccent(device: Device | null, hex: string): void {
 /* ------------------------------------------------------------------ boot */
 
 const canvas = document.querySelector<HTMLCanvasElement>('#stage');
-const device = canvas ? createDevice(canvas, { phone: phoneQuery.matches, reducedMotion }) : null;
+const device = canvas ? createDevice(canvas, { phone: phoneQuery.matches, reducedMotion, theme: theme.unit }) : null;
+device?.setAccent(theme.accents[0] ?? '#5fe3ff');
 if (!device) root.classList.add('no-webgl');
 
 const sections = [...document.querySelectorAll<HTMLElement>('[data-pose]')];
@@ -314,3 +334,43 @@ declare global {
   interface Window { gnarlSite?: { isSettled(): boolean; ready: Promise<void> | null } }
 }
 window.gnarlSite = { isSettled: () => device?.isSettled() ?? true, ready: device?.ready ?? null };
+
+/* ------------------------------------------------------------ skin picker */
+
+/*  The footer's SKIN row: one swatch per theme. Picking one re-skins the
+    unit and the page in place and is remembered on this device. */
+const skins = document.querySelector<HTMLElement>('.skins');
+function markSkin(): void {
+  for (const b of skins?.querySelectorAll<HTMLButtonElement>('button') ?? []) {
+    b.setAttribute('aria-pressed', String(b.dataset.skin === theme.id));
+  }
+}
+function pickSkin(t: Theme): void {
+  theme = t;
+  ACCENTS = t.accents;
+  paintPage(t);
+  const accent = t.accents[0] ?? '#5fe3ff';
+  device?.setTheme(t.unit, accent);
+  setAccent(device, accent);
+  for (const [i, b] of document.querySelectorAll<HTMLElement>('.spine').entries()) {
+    b.style.setProperty('--tone', ACCENTS[i % ACCENTS.length] ?? accent);
+  }
+  try { window.localStorage.setItem(SKIN_KEY, t.id); } catch { /* private mode: not remembered */ }
+  markSkin();
+}
+if (skins) {
+  for (const t of THEMES) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.skin = t.id;
+    b.title = t.label;
+    b.setAttribute('aria-label', `${t.label} skin`);
+    b.style.setProperty('--sw-a', t.swatch[0]);
+    b.style.setProperty('--sw-b', t.swatch[1]);
+    b.innerHTML = '<i></i>';
+    b.append(t.label);
+    b.addEventListener('click', () => pickSkin(t));
+    skins.append(b);
+  }
+  markSkin();
+}

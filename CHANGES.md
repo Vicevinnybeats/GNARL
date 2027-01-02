@@ -884,3 +884,13 @@ the merge commit forward: `git log 7651809..`.
 - `tools/screenshot_site.mjs` photographs every section at both sizes once
   the camera reports it has arrived (`window.gnarlSite.isSettled()`).
 - "55 built-in patches" (was 45) in the page's text and structured data.
+
+## 2027-01-02 - Website skins
+
+- `site/` (not GPL): five skins for the 3D unit and the page, one table each
+  in `site/src/themes.ts` - Violet (the plugin's own, still the default),
+  Chrome (silver and graphite), Acid (matte black and lime), Infrared (red
+  and amber), Arctic (white, a light page). Picked with `?theme=<id>` or the
+  footer's SKIN row, remembered on the device; the unit re-skins in place
+  (`device.setTheme`). Every colour in `device.ts` and `site.css` now comes
+  from the table.

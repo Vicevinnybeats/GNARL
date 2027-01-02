@@ -530,6 +530,12 @@ deliberately NOT used (the producer: "something else in 3d that goes with
 the plugin"). The boot screen and particle journey are gone; their lessons
 below still apply to whatever the scene becomes.
 
+**Skins** (`site/src/themes.ts`, since 2027-01-02): Violet (the plugin's
+own, the default), Chrome, Acid, Infrared, Arctic. One table each drives the
+unit AND the page (`?theme=<id>`, or the footer's SKIN row). Never hard-code
+a colour in `device.ts` or `site.css`: add it to the tables. A pale skin
+needs a matte plate, or the key light's glare washes its labels out.
+
 - **Damping is a function of TIME, not of frames.** `x += (t - x) * 0.075`
   settles in half a second at 60 fps and two at 15, and a fast flick jumps.
   Everything eases through `1 - exp(-rate * dt)`, with `dt` clamped so a

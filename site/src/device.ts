@@ -20,6 +20,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { DEFAULT_THEME, type UnitTheme } from './themes';
 
 /* ------------------------------------------------------------------ layout */
 
@@ -121,24 +122,7 @@ type ScreenName = keyof typeof SCREENS;
 export const RATES = [1, 2, 3, 4] as const;
 const BPM = 140;
 
-/* ----------------------------------------------------------------- colours */
-
-const C = {
-  plate: '#1f1048',
-  plateLo: '#130a30',
-  panelTop: '#3a2472',
-  panelBottom: '#1c0f3d',
-  border: '#4a2f87',
-  text: '#f4f0ff',
-  dim: '#b8a8dc',
-  faint: '#7e6ca6',
-  chip: '#151f3d',
-  chipBorder: '#2a3a68',
-  chipText: '#93a6d4',
-  violet: '#b06bff',
-  violetSoft: '#c7a1ff',
-  screen: '#0d0824',
-};
+/* Colours come from the skin (themes.ts): the plate is redrawn when it changes. */
 
 const MONO = '"JetBrains Mono", ui-monospace, monospace';
 const DISPLAY = 'Archivo, "Helvetica Neue", Arial, sans-serif';
@@ -164,7 +148,7 @@ const ease = (rate: number, dt: number): number => 1 - Math.exp(-rate * dt);
 /* ------------------------------------------------------------ the top plate */
 
 /** Everything on the plate that does not move, at `s` canvas pixels per panel pixel. */
-function drawPlate(s: number): HTMLCanvasElement {
+function drawPlate(s: number, C: UnitTheme): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(PX_W * s);
   canvas.height = Math.round(PX_H * s);
@@ -173,8 +157,8 @@ function drawPlate(s: number): HTMLCanvasElement {
   g.scale(s, s);
 
   const bg = g.createLinearGradient(0, 0, PX_W, PX_H);
-  bg.addColorStop(0, '#2b1763');
-  bg.addColorStop(1, '#150a36');
+  bg.addColorStop(0, C.plateA);
+  bg.addColorStop(1, C.plateB);
   g.fillStyle = bg;
   g.fillRect(0, 0, PX_W, PX_H);
 
@@ -205,7 +189,7 @@ function drawPlate(s: number): HTMLCanvasElement {
   }
 
   // Header: the logo, the chips, the BPM box
-  g.strokeStyle = '#5fe3ff';
+  g.strokeStyle = C.logo;
   g.lineWidth = 4;
   g.lineJoin = 'round';
   g.beginPath();
@@ -219,12 +203,12 @@ function drawPlate(s: number): HTMLCanvasElement {
 
   const chip = (x: number, y: number, w: number, h: number, label: string, on = false): void => {
     roundRect(g, x, y, w, h, 4);
-    g.fillStyle = on ? '#3d8bff' : C.chip;
+    g.fillStyle = on ? C.chipOn : C.chip;
     g.fill();
-    g.strokeStyle = on ? '#3d8bff' : C.chipBorder;
+    g.strokeStyle = on ? C.chipOn : C.chipBorder;
     g.lineWidth = 1.5;
     g.stroke();
-    g.fillStyle = on ? '#ffffff' : C.chipText;
+    g.fillStyle = on ? C.chipOnText : C.chipText;
     g.font = `500 13px ${MONO}`;
     g.textAlign = 'center';
     g.fillText(label, x + w / 2, y + h / 2 + 1);
@@ -250,7 +234,7 @@ function drawPlate(s: number): HTMLCanvasElement {
   chip(904, 311, 76, 26, '-1 OCT', true);
   g.globalAlpha = 0.5;
   roundRect(g, 840, 122, 215, 95, 6);
-  g.fillStyle = C.screen;
+  g.fillStyle = C.screenBottom;
   g.fill();
   g.globalAlpha = 1;
 
@@ -272,9 +256,9 @@ function drawPlate(s: number): HTMLCanvasElement {
   for (const [i, [src, dst, v]] of ([['LFO 1', 'OSC1 LEVEL', 0.5], ['MACRO 1', 'FILTER CUTOFF', 0.02]] as const).entries()) {
     const y = 466 + i * 35;
     roundRect(g, 1166, y, 92, 28, 4);
-    g.fillStyle = C.violetSoft;
+    g.fillStyle = C.secondSoft;
     g.fill();
-    g.fillStyle = '#2a1563';
+    g.fillStyle = C.secondInk;
     g.font = `700 13px ${MONO}`;
     g.textAlign = 'center';
     g.fillText(src, 1212, y + 15);
@@ -282,9 +266,9 @@ function drawPlate(s: number): HTMLCanvasElement {
     g.fillStyle = C.text;
     g.font = `500 13px ${MONO}`;
     g.fillText(dst, 1270, y + 15);
-    g.fillStyle = '#3a2472';
+    g.fillStyle = C.track;
     g.fillRect(1449, y + 12, 86, 4);
-    g.fillStyle = C.violetSoft;
+    g.fillStyle = C.secondSoft;
     g.fillRect(1492, y + 12, 86 * v, 4);
     g.fillStyle = C.dim;
     g.fillText('x', 1555, y + 15);
@@ -311,7 +295,7 @@ function drawPlate(s: number): HTMLCanvasElement {
   // Wheel slots
   for (const x of [1455, 1522]) {
     roundRect(g, x, 738, 48, 112, 6);
-    g.fillStyle = '#0c0622';
+    g.fillStyle = C.well;
     g.fill();
     g.strokeStyle = C.border;
     g.stroke();
@@ -327,7 +311,7 @@ function drawPlate(s: number): HTMLCanvasElement {
     g.globalAlpha = k.dim ? 0.45 : 1;
     const r = k.label ? 22 : 16;
     g.lineWidth = 3.5;
-    g.strokeStyle = '#2b1d55';
+    g.strokeStyle = C.ring;
     g.beginPath();
     g.arc(k.x, k.y, r + 5, Math.PI * 0.75, Math.PI * 2.25);
     g.stroke();
@@ -346,7 +330,7 @@ function drawPlate(s: number): HTMLCanvasElement {
   // Screen wells (the live screens sit in them)
   for (const sc of Object.values(SCREENS)) {
     roundRect(g, sc.x - 3, sc.y - 3, sc.w + 6, sc.h + 6, 6);
-    g.fillStyle = '#08041a';
+    g.fillStyle = C.well;
     g.fill();
   }
   return canvas;
@@ -397,6 +381,8 @@ export interface Device {
   setDepth(value: number): void;
   setHighlight(name: ModuleName | 'grit' | null): void;
   setAccent(hex: string): void;
+  /** Re-skins the unit: materials, lights, plate and screens (themes.ts). */
+  setTheme(theme: UnitTheme, accent: string): void;
   setPreset(name: string): void;
   setAudio(analyser: AnalyserNode | null): void;
   /** True once the camera has arrived at its pose. */
@@ -405,7 +391,8 @@ export interface Device {
   ready: Promise<void>;
 }
 
-export function createDevice(canvas: HTMLCanvasElement, options: { phone: boolean; reducedMotion: boolean }): Device | null {
+export function createDevice(canvas: HTMLCanvasElement, options: { phone: boolean; reducedMotion: boolean; theme?: UnitTheme }): Device | null {
+  let C: UnitTheme = options.theme ?? DEFAULT_THEME.unit;
   let renderer: THREE.WebGLRenderer;
   try {
     renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
@@ -414,24 +401,24 @@ export function createDevice(canvas: HTMLCanvasElement, options: { phone: boolea
   }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, options.phone ? 1.25 : 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMappingExposure = C.exposure;
   renderer.setClearColor(0x000000, 0);
 
   const scene = new THREE.Scene();
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  scene.environmentIntensity = 0.55;
+  scene.environmentIntensity = C.environment;
 
   const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
 
   /* Lights: a cool key from above-front, the plugin's violet behind, cyan low. */
-  const key = new THREE.DirectionalLight(0xf2ecff, 2.1);
+  const key = new THREE.DirectionalLight(C.keyLight, C.keyIntensity);
   key.position.set(-3, 8, 6);
   scene.add(key);
-  const rim = new THREE.PointLight(0xb06bff, 60, 30, 2);
+  const rim = new THREE.PointLight(C.rimLight, C.rimIntensity, 30, 2);
   rim.position.set(4, 3, -6);
   scene.add(rim);
-  const fill = new THREE.PointLight(0x5fe3ff, 18, 24, 2);
+  const fill = new THREE.PointLight(C.fillLight, C.fillIntensity, 24, 2);
   fill.position.set(-6, 1, 4);
   scene.add(fill);
 
@@ -439,8 +426,8 @@ export function createDevice(canvas: HTMLCanvasElement, options: { phone: boolea
   scene.add(unit);
 
   /* The chassis: anodised violet, with end cheeks and a light strip along the front. */
-  const metal = new THREE.MeshPhysicalMaterial({ color: 0x24134f, metalness: 0.75, roughness: 0.32, clearcoat: 0.6, clearcoatRoughness: 0.25 });
-  const darkMetal = new THREE.MeshPhysicalMaterial({ color: 0x120a2c, metalness: 0.8, roughness: 0.38, clearcoat: 0.4 });
+  const metal = new THREE.MeshPhysicalMaterial({ color: C.metal, metalness: C.metalness, roughness: C.roughness, clearcoat: 0.6, clearcoatRoughness: 0.25 });
+  const darkMetal = new THREE.MeshPhysicalMaterial({ color: C.metalDark, metalness: 0.8, roughness: 0.38, clearcoat: 0.4 });
   const body = new THREE.Mesh(new RoundedBoxGeometry(8.25, TOP - 0.02, 4.72, 4, 0.1), metal);
   body.position.y = (TOP - 0.02) / 2;
   unit.add(body);
@@ -475,8 +462,8 @@ export function createDevice(canvas: HTMLCanvasElement, options: { phone: boolea
     map: plateTexture,
     emissiveMap: plateTexture,
     emissive: new THREE.Color(0xffffff),
-    emissiveIntensity: 0.32,
-    roughness: 0.62,
+    emissiveIntensity: C.plateGlow,
+    roughness: C.plateRoughness,
     metalness: 0.15,
   });
   const plate = new THREE.Mesh(new THREE.PlaneGeometry(PX_W / UNIT, PX_H / UNIT), plateMaterial);
@@ -490,26 +477,26 @@ export function createDevice(canvas: HTMLCanvasElement, options: { phone: boolea
   const sg = shadowCanvas.getContext('2d');
   if (sg) {
     const grad = sg.createRadialGradient(64, 64, 8, 64, 64, 64);
-    grad.addColorStop(0, 'rgba(0,0,0,0.75)');
+    grad.addColorStop(0, 'rgba(0,0,0,1)');
     grad.addColorStop(1, 'rgba(0,0,0,0)');
     sg.fillStyle = grad;
     sg.fillRect(0, 0, 128, 128);
   }
   const shadow = new THREE.Mesh(
     new THREE.PlaneGeometry(11, 7.4),
-    new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(shadowCanvas), transparent: true, depthWrite: false }),
+    new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(shadowCanvas), transparent: true, opacity: C.shadow, depthWrite: false }),
   );
   shadow.rotation.x = -Math.PI / 2;
   shadow.position.y = -0.03;
   unit.add(shadow);
 
   /* Knobs */
-  const knobCap = new THREE.MeshPhysicalMaterial({ color: 0x2a1d55, metalness: 0.6, roughness: 0.28, clearcoat: 0.8 });
-  const knobSkirt = new THREE.MeshPhysicalMaterial({ color: 0x0f0a24, metalness: 0.4, roughness: 0.5 });
-  const pointerMaterial = new THREE.MeshBasicMaterial({ color: 0xf4f0ff, toneMapped: false });
+  const knobCap = new THREE.MeshPhysicalMaterial({ color: C.knobCap, metalness: C.knobMetalness, roughness: 0.28, clearcoat: 0.8 });
+  const knobSkirt = new THREE.MeshPhysicalMaterial({ color: C.knobSkirt, metalness: 0.4, roughness: 0.5 });
+  const pointerMaterial = new THREE.MeshBasicMaterial({ color: C.pointer, toneMapped: false });
   const arcMaterial = new THREE.MeshBasicMaterial({ color: 0x5fe3ff, toneMapped: false, side: THREE.DoubleSide });
-  const arcMaterialDim = new THREE.MeshBasicMaterial({ color: 0x3a6f88, toneMapped: false, side: THREE.DoubleSide, transparent: true, opacity: 0.5 });
-  const arcMaterialViolet = new THREE.MeshBasicMaterial({ color: 0xb06bff, toneMapped: false, side: THREE.DoubleSide });
+  const arcMaterialDim = new THREE.MeshBasicMaterial({ color: C.arcDim, toneMapped: false, side: THREE.DoubleSide, transparent: true, opacity: 0.5 });
+  const arcMaterialViolet = new THREE.MeshBasicMaterial({ color: C.second, toneMapped: false, side: THREE.DoubleSide });
 
   interface Knob { group: THREE.Group; arc: THREE.Mesh; r: number; value: number; shown: number; spec: KnobSpec }
   const knobs: Knob[] = [];
@@ -549,13 +536,13 @@ export function createDevice(canvas: HTMLCanvasElement, options: { phone: boolea
     const g = key.canvas.getContext('2d');
     if (!g) return;
     const { spec } = key;
-    const face = spec.group === 'ai' ? '#3d8bff' : !lit ? '#151f3d' : spec.group === 'rate' ? '#c7a1ff' : accentCss;
-    const ink = spec.group === 'ai' ? '#ffffff' : !lit ? '#93a6d4' : spec.group === 'rate' ? '#2a1563' : '#0a0519';
+    const face = spec.group === 'ai' ? C.chipOn : !lit ? C.chip : spec.group === 'rate' ? C.secondSoft : accentCss;
+    const ink = spec.group === 'ai' ? C.chipOnText : !lit ? C.chipText : spec.group === 'rate' ? C.secondInk : C.screenBottom;
     const W = key.canvas.width;
     const H = key.canvas.height;
     g.fillStyle = face;
     g.fillRect(0, 0, W, H);
-    g.strokeStyle = lit || spec.group === 'ai' ? face : '#2a3a68';
+    g.strokeStyle = lit || spec.group === 'ai' ? face : C.chipBorder;
     g.lineWidth = 6;
     g.strokeRect(3, 3, W - 6, H - 6);
     g.fillStyle = ink;
@@ -564,7 +551,7 @@ export function createDevice(canvas: HTMLCanvasElement, options: { phone: boolea
     g.textBaseline = 'middle';
     g.fillText(spec.label, W / 2, H / 2 + 2);
     key.texture.needsUpdate = true;
-    key.painted = `${lit}${accentCss}`;
+    key.painted = `${lit}${accentCss}${skin}`;
   }
 
   for (const spec of KEYS) {
@@ -590,7 +577,7 @@ export function createDevice(canvas: HTMLCanvasElement, options: { phone: boolea
 
   /* Wheels */
   const wheels: THREE.Mesh[] = [];
-  const wheelMaterial = new THREE.MeshPhysicalMaterial({ color: 0x1b1240, metalness: 0.3, roughness: 0.55, clearcoat: 0.3 });
+  const wheelMaterial = new THREE.MeshPhysicalMaterial({ color: C.wheel, metalness: 0.3, roughness: 0.55, clearcoat: 0.3 });
   for (const x of [1479, 1546]) {
     const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.19, 48), wheelMaterial);
     wheel.rotation.z = Math.PI / 2;
@@ -663,6 +650,8 @@ export function createDevice(canvas: HTMLCanvasElement, options: { phone: boolea
 
   let accent = new THREE.Color(0x5fe3ff);
   let accentCss = '#5fe3ff';
+  /** Bumped on every re-skin, so each key knows its face is stale. */
+  let skin = 0;
   let rate = 2; // 1/8T: the producer's default
   let vowel = 0;
   let highlight: ModuleName | 'grit' | null = null;
@@ -681,7 +670,7 @@ export function createDevice(canvas: HTMLCanvasElement, options: { phone: boolea
     const g = frontCanvas.getContext('2d');
     if (!g) return;
     g.clearRect(0, 0, 2048, 96);
-    g.fillStyle = 'rgba(199, 161, 255, 0.55)';
+    g.fillStyle = C.front;
     g.font = `500 30px ${MONO}`;
     g.textBaseline = 'middle';
     g.fillText('GNARL   WAVETABLE RIDDIM SYNTHESIZER', 40, 48);
@@ -731,11 +720,11 @@ export function createDevice(canvas: HTMLCanvasElement, options: { phone: boolea
   function clear(sc: Screen): void {
     const { g, canvas } = sc;
     const grad = g.createLinearGradient(0, 0, 0, canvas.height);
-    grad.addColorStop(0, '#120a30');
-    grad.addColorStop(1, '#090418');
+    grad.addColorStop(0, C.screenTop);
+    grad.addColorStop(1, C.screenBottom);
     g.fillStyle = grad;
     g.fillRect(0, 0, canvas.width, canvas.height);
-    g.strokeStyle = 'rgba(120, 100, 190, 0.14)';
+    g.strokeStyle = C.screenGrid;
     g.lineWidth = 1;
     for (let i = 1; i < 8; i++) {
       const x = (i / 8) * canvas.width;
@@ -801,15 +790,17 @@ export function createDevice(canvas: HTMLCanvasElement, options: { phone: boolea
     if (lfo) {
       clear(lfo);
       const f = (x: number): number => (tri((x * 2) % 1) * 2 - 1) * (0.2 + depth * 0.8);
-      line(lfo, f, '#b06bff', 2.4 * screenScale / 2);
+      line(lfo, f, C.second, 2.4 * screenScale / 2);
       const { g, canvas } = lfo;
       const x = ((p + Math.floor((t * ((RATES[rate] ?? 3) * BPM)) / 60) % 2) / 2) * canvas.width;
-      g.strokeStyle = 'rgba(244, 240, 255, 0.35)';
+      g.strokeStyle = C.screenInk;
+      g.globalAlpha = 0.35;
       g.lineWidth = screenScale;
       g.beginPath(); g.moveTo(x, 0); g.lineTo(x, canvas.height); g.stroke();
+      g.globalAlpha = 1;
       const y = (0.5 - f(x / canvas.width) * 0.42) * canvas.height;
-      g.fillStyle = '#f4f0ff';
-      g.shadowColor = '#f4f0ff';
+      g.fillStyle = C.screenInk;
+      g.shadowColor = C.screenInk;
       g.shadowBlur = 10;
       g.beginPath(); g.arc(x, y, 3.2 * screenScale, 0, Math.PI * 2); g.fill();
       g.shadowBlur = 0;
@@ -821,7 +812,7 @@ export function createDevice(canvas: HTMLCanvasElement, options: { phone: boolea
     if (out) {
       clear(out);
       const { g } = out;
-      g.fillStyle = '#f4f0ff';
+      g.fillStyle = C.screenInk;
       g.font = `500 ${9 * screenScale}px ${MONO}`;
       g.textBaseline = 'top';
       g.fillText('OUT', 6 * screenScale, 3 * screenScale);
@@ -850,14 +841,14 @@ export function createDevice(canvas: HTMLCanvasElement, options: { phone: boolea
     const preset = screens.get('preset');
     if (preset) {
       const { g, canvas } = preset;
-      g.fillStyle = '#1a1142';
+      g.fillStyle = C.presetBg;
       g.fillRect(0, 0, canvas.width, canvas.height);
-      g.fillStyle = '#f4f0ff';
+      g.fillStyle = C.screenInk;
       g.font = `500 ${16 * screenScale}px ${MONO}`;
       g.textAlign = 'center';
       g.textBaseline = 'middle';
       g.fillText(presetName, canvas.width / 2, canvas.height / 2 + screenScale);
-      g.fillStyle = '#b8a8dc';
+      g.fillStyle = C.screenDim;
       g.fillText('<', 16 * screenScale, canvas.height / 2);
       g.fillText('>', canvas.width - 16 * screenScale, canvas.height / 2);
       preset.texture.needsUpdate = true;
@@ -940,7 +931,7 @@ export function createDevice(canvas: HTMLCanvasElement, options: { phone: boolea
       k2.press += ((k2.spec.group === 'rate' && on && phase < 0.18 && !options.reducedMotion ? 1 : 0) - k2.press) * ease(30, dt);
       k2.mesh.position.y = TOP + 0.025 - k2.press * 0.012;
       const lit = k2.on > 0.5;
-      if (k2.painted !== `${lit}${accentCss}`) paintKey(k2, lit);
+      if (k2.painted !== `${lit}${accentCss}${skin}`) paintKey(k2, lit);
       if (k2.spec.group === 'ai') {
         (k2.mesh.material as THREE.MeshStandardMaterial).emissiveIntensity = highlight === 'header' ? 0.7 + 0.5 * Math.sin(t * 5) : 0.6;
       }
@@ -971,6 +962,52 @@ export function createDevice(canvas: HTMLCanvasElement, options: { phone: boolea
     requestAnimationFrame(frame);
   }
 
+  /* --------------------------------------------------------------- skin */
+
+  let plateFonts = false;
+
+  /** Everything the skin paints onto canvases: the plate, the front edge, the still screens. */
+  function drawSkin(): void {
+    if (!plateFonts) return; // the plate waits for its fonts; boot draws it then
+    const s = options.phone ? 1.6 : Math.min(2.56, renderer.capabilities.maxTextureSize / PX_W);
+    plateTexture.image = drawPlate(s, C);
+    plateTexture.needsUpdate = true;
+    drawFront();
+    drawStatic();
+  }
+
+  function applyTheme(theme: UnitTheme): void {
+    C = theme;
+    skin += 1;
+    renderer.toneMappingExposure = C.exposure;
+    scene.environmentIntensity = C.environment;
+    key.color.set(C.keyLight); key.intensity = C.keyIntensity;
+    rim.color.set(C.rimLight); rim.intensity = C.rimIntensity;
+    fill.color.set(C.fillLight); fill.intensity = C.fillIntensity;
+    metal.color.set(C.metal); metal.metalness = C.metalness; metal.roughness = C.roughness;
+    darkMetal.color.set(C.metalDark);
+    plateMaterial.emissiveIntensity = C.plateGlow;
+    plateMaterial.roughness = C.plateRoughness;
+    (shadow.material as THREE.MeshBasicMaterial).opacity = C.shadow;
+    knobCap.color.set(C.knobCap); knobCap.metalness = C.knobMetalness;
+    knobSkirt.color.set(C.knobSkirt);
+    pointerMaterial.color.set(C.pointer);
+    arcMaterialDim.color.set(C.arcDim);
+    arcMaterialViolet.color.set(C.second);
+    wheelMaterial.color.set(C.wheel);
+    drawSkin();
+  }
+
+  /** The live colour: screens, knob arcs, module lights, frames, the strip (in the loop). */
+  function setAccent(hex: string): void {
+    accentCss = hex;
+    accent = new THREE.Color(hex);
+    arcMaterial.color.set(hex);
+    for (const d of dots.values()) d.color.set(hex);
+    for (const f of frames.values()) f.material.color.set(hex);
+    drawStatic();
+  }
+
   /* --------------------------------------------------------------- boot */
 
   const ready = (async () => {
@@ -983,10 +1020,8 @@ export function createDevice(canvas: HTMLCanvasElement, options: { phone: boolea
     } catch {
       // A missing font draws in the fallback; the plate still works.
     }
-    const s = options.phone ? 1.6 : Math.min(2.56, renderer.capabilities.maxTextureSize / PX_W);
-    plateTexture.image = drawPlate(s);
-    plateTexture.needsUpdate = true;
-    drawFront();
+    plateFonts = true;
+    drawSkin();
     drawStatic();
     drawScreens(0);
     place(shown);
@@ -1004,11 +1039,10 @@ export function createDevice(canvas: HTMLCanvasElement, options: { phone: boolea
     setVowel(index) { vowel = Math.max(0, Math.min(4, index)); },
     setDepth(value) { if (depthKnob) depthKnob.value = Math.max(0, Math.min(1, value)); },
     setHighlight(name) { highlight = name; },
-    setAccent(hex) {
-      accentCss = hex;
-      accent = new THREE.Color(hex);
-      arcMaterial.color.set(hex);
-      drawStatic();
+    setAccent,
+    setTheme(theme, hex) {
+      applyTheme(theme);
+      setAccent(hex);
     },
     setPreset(name) { presetName = name; drawStatic(); },
     setAudio(node) {
