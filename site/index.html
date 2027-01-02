@@ -25,7 +25,7 @@
     <meta property="og:title" content="GNARL — Wavetable Synthesizer for Riddim" />
     <meta
       property="og:description"
-      content="A wavetable synthesizer built for riddim. Triplet wobs on one knob, a vowel filter, a clean sub, and 45 built-in patches."
+      content="A wavetable synthesizer built for riddim. Triplet wobs on one knob, a vowel filter, a clean sub, and 55 built-in patches."
     />
     <meta property="og:url" content="https://gnarl.vercel.app/" />
     <meta property="og:image" content="https://gnarl.vercel.app/og.png" />
@@ -41,7 +41,7 @@
     <meta name="twitter:title" content="GNARL — Wavetable Synthesizer for Riddim" />
     <meta
       name="twitter:description"
-      content="Triplet wobs, vowel growls and a clean sub, locked to your DAW. 45 built-in patches. VST3, AU and standalone."
+      content="Triplet wobs, vowel growls and a clean sub, locked to your DAW. 55 built-in patches. VST3, AU and standalone."
     />
     <meta name="twitter:image" content="https://gnarl.vercel.app/og.png" />
 
@@ -70,7 +70,7 @@
         "name": "GNARL",
         "applicationCategory": "MultimediaApplication",
         "applicationSubCategory": "Audio Plugin",
-        "description": "A wavetable synthesizer for riddim. A tempo-locked wobble on one knob (1/4, 1/8, 1/8T, 1/16) wired to the wavetable, filter, FM, vowel and volume; a vowel filter; a clean mono sub; a drive chain of distortion, fold and crush; 45 built-in patches. VST3, AU and standalone.",
+        "description": "A wavetable synthesizer for riddim. A tempo-locked wobble on one knob (1/4, 1/8, 1/8T, 1/16) wired to the wavetable, filter, FM, vowel and volume; a vowel filter; a clean mono sub; a grit chain of distortion, fold, crush and OTT; 55 built-in patches. VST3, AU and standalone.",
         "operatingSystem": "Windows 10, Windows 11, macOS",
         "url": "https://gnarl.vercel.app/",
         "image": "https://gnarl.vercel.app/og.png",
@@ -80,7 +80,7 @@
           "Two wavetable oscillators with FM and fold",
           "A clean mono sub",
           "Drive chain: distortion, wavefolder, bit crusher, OTT",
-          "45 built-in patches and 62 effect presets",
+          "55 built-in patches and 62 effect presets",
           "DRUMS and RIDDIMIZE: riddim loops and one-shots as WAV"
         ],
         "softwareRequirements": "A VST3 or AU host, or none for the standalone. WebView2 on Windows."
@@ -91,199 +91,268 @@
     <script defer src="https://nexus-nu-sand.vercel.app/t.js" data-site="gnarly"></script>
   </head>
   <body>
+    <!--  THE UNIT. One WebGL canvas, fixed behind the page: the plugin's
+          panel built as hardware (src/device.ts). The page steers the
+          camera to each section's module as it scrolls (src/main.ts).  -->
     <canvas id="stage" aria-hidden="true"></canvas>
-    <canvas id="rain" aria-hidden="true"></canvas>
+    <div class="scrim" aria-hidden="true"></div>
 
-    <!-- The boot screen. Everything on it is drawn in three.js: the dial, the
-         wordmark and the readout are all line geometry, so it carries no font
-         file and no image and can be painted before anything is fetched. -->
-    <canvas id="boot" aria-label="Loading GNARL" role="progressbar"></canvas>
-
-    <!-- Filled by chrome.ts: one nav, in one place. -->
-    <header class="nav"></header>
+    <header class="nav">
+      <a class="nav__logo" href="#top" aria-label="GNARL, back to the top">
+        <svg viewBox="0 0 40 28" aria-hidden="true"><path d="M3 5 L11 23 L20 9 L29 23 L37 5" /></svg>
+        <span>GNARL</span>
+      </a>
+      <nav class="nav__links" aria-label="Sections">
+        <a href="#wobble">Wobble</a>
+        <a href="#vowel">Vowel</a>
+        <a href="#sounds">Sounds</a>
+        <a href="#grit">Grit</a>
+        <a href="#pricing">Price</a>
+        <a href="#download">Download</a>
+      </nav>
+      <a class="nav__cta" href="./checkout.html">Get GNARL</a>
+    </header>
 
     <main>
-      <section class="panel panel--hero" id="top">
-        <div class="slab slab--hero">
-          <p class="eyebrow" data-decode>VST3 &middot; AU &middot; STANDALONE</p>
-          <h1 class="display" data-decode data-decode-delay="120">GNARL</h1>
-          <p class="lede" data-decode data-decode-delay="320">
-            A wavetable synthesizer built for one sound: riddim. Triplet
-            wobs, vowel growls and a clean sub, locked to your DAW's tempo.
+      <section class="section section--hero" id="top" data-pose="top">
+        <div class="copy">
+          <p class="eyebrow">VST3 &middot; AU &middot; STANDALONE &mdash; WINDOWS &amp; MACOS</p>
+          <h1 class="title" data-in>Riddim wobs<br />on one knob.</h1>
+          <p class="lede" data-in>
+            GNARL is a wavetable synth built for one sound. Triplet wobs,
+            vowel growls and a grit chain, locked to your DAW&rsquo;s tempo.
           </p>
-          <div class="row">
-            <!--  Playing it is at the END of the page (the download section):
-                  GNARL is to be sold, so the hero sells and the trial waits.  -->
-            <a class="button" href="#pricing">GET IT</a>
-            <a class="button button--ghost" href="#presets">HEAR IT</a>
+          <div class="actions" data-in>
+            <a class="button" href="./checkout.html">Get GNARL &middot; &euro;49</a>
+            <a class="link" href="#download">Try it free</a>
           </div>
+          <!--  The first sound, right here: press it and the unit's screens
+                show what is playing. The rest are in SOUNDS.  -->
+          <button class="latest" type="button" data-play="0" aria-pressed="false">
+            <span class="latest__icon" aria-hidden="true"></span>
+            <span class="latest__text"><small>HEAR IT</small><strong data-title="0">Vinny Bass 2</strong></span>
+          </button>
         </div>
-        <p class="scroll-hint">SCROLL TO ENTER</p>
       </section>
-      <section class="panel " id="engine">
-        <div class="slab">
-          <p class="index" data-decode>01</p>
-          <h2 class="heading" data-decode>THE WOB IS<br />ONE KNOB.</h2>
-          <p class="body" data-decode data-decode-delay="200">
-            Pick 1/4, 1/8, 1/8T or 1/16 and turn up the depth. The wobble is locked to your DAW, so every note lands on the grid, and it is already wired to the wavetable, the filter, FM, the vowel and the volume &mdash; no routing.
+
+      <div class="ticker" aria-hidden="true">
+        <div class="ticker__run">
+          <span>1/4</span><span>1/8</span><span>1/8T</span><span>1/16</span><span>VOWEL</span><span>FOLD</span><span>CRUSH</span><span>OTT</span><span>AI PRESET</span><span>MATCH A SOUND</span><span>DRUMS</span><span>RIDDIMIZE</span>
+          <span>1/4</span><span>1/8</span><span>1/8T</span><span>1/16</span><span>VOWEL</span><span>FOLD</span><span>CRUSH</span><span>OTT</span><span>AI PRESET</span><span>MATCH A SOUND</span><span>DRUMS</span><span>RIDDIMIZE</span>
+        </div>
+      </div>
+
+      <section class="section" id="wobble" data-pose="wobble">
+        <div class="copy card">
+          <p class="index"><b>01</b> // WOBBLE</p>
+          <h2 class="heading" data-in>Pick a rate.<br />Turn it up.</h2>
+          <p class="body" data-in>
+            The wobble is locked to your DAW, so every wob lands on the grid.
+            It is already wired to the wavetable, the filter, FM, the vowel
+            and the volume: no routing. Press a rate.
           </p>
+          <div class="keys" role="group" aria-label="Wobble rate" data-in>
+            <button type="button" data-rate="0">1/4</button>
+            <button type="button" data-rate="1">1/8</button>
+            <button type="button" data-rate="2" aria-pressed="true">1/8T</button>
+            <button type="button" data-rate="3">1/16</button>
+          </div>
+          <p class="readout" data-readout>7 wobs a second at 140 BPM</p>
           <ul class="specs">
-            <li data-decode>WOBBLE: SINE, SOFT SQUARE OR DRAWN, SMOOTH AND PHASE</li>
-            <li data-decode>VOWEL FILTER: A E I O U, MORPH, THE WOB ON THE VOWEL</li>
-            <li data-decode>TWO WAVETABLE OSCILLATORS, FM, FOLD, EIGHTEEN TABLES</li>
-            <li data-decode>A CLEAN MONO SUB UNDER THE GROWL</li>
+            <li>Straight, triplet and dotted rates, NOTE or GRID</li>
+            <li>Sine, soft square or a shape you draw; SMOOTH and PHASE</li>
+            <li>VOLUME makes the gate wob in one tap</li>
           </ul>
         </div>
       </section>
-      <!--  SOUNDS. The id stays "presets": the journey's formations follow the
-            sections in order, and this is still the second. The clips are
-            GNARL's own output (tools/render_demos.mjs), listed by
-            sounds/sounds.json and drawn by sounds.ts.  -->
-      <section class="panel " id="presets">
-        <div class="slab">
-          <p class="index" data-decode>02</p>
-          <h2 class="heading" data-decode>HEAR IT.</h2>
-          <p class="body" data-decode data-decode-delay="200">
-            Made in GNARL, nothing added: each preset playing a riddim phrase over a loop from GNARL's own DRUMS.
+
+      <section class="section" id="vowel" data-pose="vowel">
+        <div class="copy card">
+          <p class="index"><b>02</b> // VOWEL</p>
+          <h2 class="heading" data-in>It talks.</h2>
+          <p class="body" data-in>
+            A formant filter with the five vowels on five keys and a morph
+            between them. Put the wob on the vowel and the growl says
+            &ldquo;yoi&rdquo; on every beat.
           </p>
-          <ol class="sounds" aria-label="Sounds made with GNARL"></ol>
+          <div class="keys keys--vowel" role="group" aria-label="Vowel" data-in>
+            <button type="button" data-vowel="0" aria-pressed="true">A</button>
+            <button type="button" data-vowel="1">E</button>
+            <button type="button" data-vowel="2">I</button>
+            <button type="button" data-vowel="3">O</button>
+            <button type="button" data-vowel="4">U</button>
+          </div>
           <ul class="specs">
-            <li data-decode>45 BUILT-IN PATCHES</li>
-            <li data-decode>AI: FOUR NEW WOBS FROM ANY SOUND, PICK BY EAR</li>
-            <li data-decode>MATCH A SOUND: DROP A WOB, GET THE PATCH</li>
-            <li data-decode>DRUMS AND RIDDIMIZE: LOOPS AND ONE-SHOTS AS WAV</li>
+            <li>Two wavetable oscillators, FM and FOLD, eighteen tables</li>
+            <li>A clean mono sub, or none: leave the low end to yours</li>
           </ul>
         </div>
       </section>
-      <section class="panel " id="fx">
-        <div class="slab">
-          <p class="index" data-decode>03</p>
-          <h2 class="heading" data-decode>DRIVE, FOLD,<br />CRUSH, SPACE.</h2>
-          <p class="body" data-decode data-decode-delay="200">
-            A drive chain made for growls: distortion into a wavefolder into a bit crusher, then OTT. Every effect has its own presets, so one tap gets you most of the way.
+
+      <!--  SOUNDS: the clips in public/sounds/ as sounds.json lists them
+            (tools/render_demos.mjs writes both). Whatever plays repaints the
+            page and the unit's screens.  -->
+      <section class="section section--sounds" id="sounds" data-pose="sounds">
+        <div class="copy">
+          <p class="index"><b>03</b> // SOUNDS</p>
+          <h2 class="heading" data-in>Made in GNARL.<br />Nothing added.</h2>
+          <p class="body" data-in>
+            Each preset playing a riddim phrase over a loop from GNARL&rsquo;s
+            own DRUMS. The screens show what you hear.
           </p>
+        </div>
+        <ol class="shelf" aria-label="Sounds made with GNARL"></ol>
+      </section>
+
+      <section class="section" id="grit" data-pose="grit">
+        <div class="copy card">
+          <p class="index"><b>04</b> // GRIT</p>
+          <h2 class="heading" data-in>Drive, fold,<br />crush, squash.</h2>
+          <p class="body" data-in>
+            Distortion into a wavefolder into a bit crusher, then OTT, with
+            the curves oversampled. Every stage has its own presets, so one
+            tap gets you most of the way.
+          </p>
+          <ol class="chain" aria-label="The grit chain" data-in>
+            <li data-grit="dist">DIST</li>
+            <li data-grit="fold">FOLD</li>
+            <li data-grit="crush">CRUSH</li>
+            <li data-grit="ott">OTT</li>
+          </ol>
           <ul class="specs">
-            <li data-decode>DIST: SOFT, HARD, TUBE &rarr; FOLD &rarr; CRUSH</li>
-            <li data-decode>OTT, THREE BANDS OR TWO</li>
-            <li data-decode>CHORUS, FLANGER, PHASER, EQ, DELAY, REVERB</li>
-            <li data-decode>62 EFFECT PRESETS</li>
+            <li>SOFT, HARD, TUBE; 1X, 2X or 4X on the curves</li>
+            <li>OTT with IN/OUT, crossovers and a meter per band</li>
+            <li>Chorus, flanger, phaser, EQ, delay, reverb; 62 effect presets</li>
           </ul>
         </div>
       </section>
-      <!-- The crystal's section: where the thing stops being a process and
-           becomes a product. Prices are PLACEHOLDERS and marked as such in
-           the copy - a number nobody has decided yet must not read as one
-           that has been. -->
-      <section class="panel" id="pricing">
-        <div class="slab slab--wide">
-          <p class="index" data-decode>04</p>
-          <h2 class="heading" data-decode>ONE PRICE.<br />EVERY UPDATE.</h2>
-          <p class="body" data-decode data-decode-delay="200">
-            Bought once, not rented. No subscription, no upgrade fee, no
-            version two you have to buy again.
+
+      <section class="section" id="ai" data-pose="ai">
+        <div class="copy card">
+          <p class="index"><b>05</b> // THE AI BUTTON</p>
+          <h2 class="heading" data-in>New timbres.<br />Same wob.</h2>
+          <p class="body" data-in>
+            Press AI PRESET and GNARL grows new sounds from the one you have
+            open: the wobble stays, the wavetables, FM and filter change, and
+            each is measured against riddim before you hear it. Pick by ear;
+            the next round grows from your pick.
           </p>
-
-          <!--  ONE PRICE, NOT A TIER TABLE. Two columns invite a comparison
-                and a decision; there is one product and the demo is a
-                download, not a purchase. A price somebody has to choose
-                between is a price they postpone.  -->
-          <div class="price">
-            <p class="price__amount">&euro;49</p>
-            <p class="price__note">one-off &middot; lifetime updates &middot; VAT included</p>
-
-            <ul class="price__list">
-              <li>VST3, AU and standalone &mdash; Windows and macOS</li>
-              <li>45 built-in patches made for riddim</li>
-              <li>Three machines per licence</li>
-              <li>30-day offline grace period &mdash; audio never stops</li>
-              <li>Every future version included</li>
-            </ul>
-
-            <div class="row">
-              <a class="button" href="./checkout.html">GET GNARL</a>
-              <a class="button button--ghost" href="#download">TRY IT FIRST</a>
-            </div>
-          </div>
-
-          <p class="note" data-decode data-decode-delay="280">
-            THE DEMO IS THE WHOLE INSTRUMENT. SAVING YOUR OWN PATCHES IS THE
-            ONLY THING IT HOLDS BACK.
-          </p>
+          <ul class="specs">
+            <li>MATCH A SOUND: drop in a wob, get the patch</li>
+            <li>DRUMS: riddim loops, exported as WAV</li>
+            <li>RIDDIMIZE: any sound into a riddim one-shot</li>
+            <li>55 built-in patches, the GNARL Riddim bank first</li>
+          </ul>
         </div>
       </section>
 
-      <section class="panel panel--download" id="download">
-        <div class="slab slab--wide">
-          <p class="index" data-decode>05</p>
-          <h2 class="heading" data-decode>TAKE IT.</h2>
-          <p class="body" data-decode data-decode-delay="160">
-            Windows and macOS. VST3 everywhere, AU on macOS, and a standalone
-            that needs no DAW at all.
-          </p>
-          <!--  DIRECT FILE LINKS. "releases/latest/download/<name>" always
-                serves the newest release's file of that name, so these
-                buttons never need editing for a new version. The names are a
-                contract with .github/workflows/release.yml (docs/release.md).
-                Later, when downloads are for buyers only, these move behind
-                the purchase (docs/release.md says how).  -->
-          <div class="row">
-            <a class="button" href="https://github.com/Vicevinnybeats/GNARL/releases/latest/download/GNARL-Windows.zip" rel="noreferrer">WINDOWS</a>
-            <a class="button" href="https://github.com/Vicevinnybeats/GNARL/releases/latest/download/GNARL-macOS.zip" rel="noreferrer">MACOS</a>
+      <!--  ONE PRICE. The bars are the 808VINNY licence list's shape: one
+            open, the others a tap away. -->
+      <section class="section" id="pricing" data-pose="pricing">
+        <div class="copy card card--wide">
+          <p class="index"><b>06</b> // PRICE</p>
+          <h2 class="heading" data-in>One price.<br />Every update.</h2>
+          <p class="body" data-in>Bought once, not rented. No subscription, no upgrade fee.</p>
+          <div class="bars">
+            <details class="bar bar--free">
+              <summary><span>The demo</span><span>Free</span></summary>
+              <p>The whole instrument. Saving your own patches is the only thing it holds back.</p>
+            </details>
+            <details class="bar bar--main" open>
+              <summary><span>GNARL</span><span>&euro;49</span></summary>
+              <ul>
+                <li>VST3, AU and standalone &mdash; Windows and macOS</li>
+                <li>55 built-in patches made for riddim</li>
+                <li>Three machines per licence</li>
+                <li>30-day offline grace period &mdash; audio never stops</li>
+              </ul>
+              <a class="button" href="./checkout.html">Get GNARL</a>
+            </details>
+            <details class="bar bar--updates">
+              <summary><span>Updates</span><span>Included</span></summary>
+              <p>Every future version of GNARL. No version two to buy again.</p>
+            </details>
           </div>
+        </div>
+      </section>
 
-          <p class="note" data-decode data-decode-delay="240">
-            PUBLIC BETA &mdash; FREE WHILE IT IS IN BETA. NOT CODE-SIGNED YET:
-            THE README IN EACH ZIP SAYS HOW TO OPEN IT.<br />
-            FREE SOFTWARE, GPLV3 &mdash;
-            <a href="https://github.com/Vicevinnybeats/GNARL" rel="noreferrer">SOURCE CODE</a>.
+      <section class="section" id="download" data-pose="download">
+        <div class="copy card card--wide">
+          <p class="index"><b>07</b> // DOWNLOAD</p>
+          <h2 class="heading" data-in>Take it.</h2>
+          <p class="body" data-in>
+            VST3 everywhere, AU on macOS, and a standalone that needs no DAW.
           </p>
-
+          <!--  DIRECT FILE LINKS: releases/latest/download/<name> always
+                serves the newest release's file, a contract with
+                .github/workflows/release.yml (docs/release.md).  -->
+          <div class="tiles">
+            <a class="tile tile--win" href="https://github.com/Vicevinnybeats/GNARL/releases/latest/download/GNARL-Windows.zip" rel="noreferrer"><small>DOWNLOAD FOR</small>Windows</a>
+            <a class="tile tile--mac" href="https://github.com/Vicevinnybeats/GNARL/releases/latest/download/GNARL-macOS.zip" rel="noreferrer"><small>DOWNLOAD FOR</small>macOS</a>
+          </div>
+          <p class="note">
+            Public beta, free while it is in beta. Not code-signed yet: the
+            README in each zip says how to open it. Free software, GPLv3 &mdash;
+            <a href="https://github.com/Vicevinnybeats/GNARL" rel="noreferrer">source code</a>.
+          </p>
           <div class="faq">
             <details>
-              <summary data-decode>WHERE DO I PUT THE PLUGIN?</summary>
+              <summary>Where do I put the plugin?</summary>
               <p>
-                Anywhere you like on Windows. Unzip into Downloads, double-click
-                <code>GNARL.exe</code> to hear it with no DAW at all, and leave
-                <code>GNARL.vst3</code> in the same folder &mdash; then add that folder to
-                FL Studio&rsquo;s plugin search paths, or turn on Ableton&rsquo;s VST3 custom
-                folder, and rescan. macOS fixes the paths:
-                <code>~/Library/Audio/Plug-Ins/VST3/</code> and
+                On Windows, copy <code>GNARL.vst3</code> into
+                <code>C:\Program Files\Common Files\VST3\</code> and rescan in
+                FL Studio or Ableton; <code>GNARL.exe</code> plays with no DAW.
+                On macOS: <code>~/Library/Audio/Plug-Ins/VST3/</code>, and
                 <code>&hellip;/Components/</code> for the AU.
               </p>
             </details>
             <details>
-              <summary data-decode>THE PLUGIN WINDOW IS BLANK.</summary>
+              <summary>The plugin window is blank.</summary>
               <p>
-                The machine is missing the WebView2 runtime. The interface is a
-                web view; without it there is nothing to draw with. It ships with
-                Windows 11 and recent 10, and is a free download from Microsoft
-                otherwise.
+                The machine is missing the WebView2 runtime. It ships with
+                Windows 11 and recent 10, and is a free download from
+                Microsoft otherwise.
               </p>
             </details>
             <details>
-              <summary data-decode>WILL IT RUN IN FL STUDIO?</summary>
+              <summary>Will it run in FL Studio?</summary>
               <p>
-                It is a VST3 and is built for exactly those two. Every build is
+                It is a VST3 built for FL Studio and Ableton. Every build is
                 loaded the way a DAW&rsquo;s scanner loads it and checked for
-                identical sound before it ships. A real FL Studio and Ableton
-                session is the beta&rsquo;s job &mdash; tell us what you find.
+                identical sound before it ships. Tell us what you find.
               </p>
             </details>
             <details>
-              <summary data-decode>HOW MUCH CPU?</summary>
+              <summary>How much CPU?</summary>
               <p>
-                Oversampling is the dial that matters: the voices run at 1&times;,
-                2&times;, 4&times; or 8&times;, and 2&times; is the default. Unison is
-                the other: seven voices per oscillator cost seven times one.
+                Oversampling is the dial that matters: 1&times;, 2&times;,
+                4&times; or 8&times;, 2&times; by default. Unison is the
+                other: seven voices cost seven times one.
               </p>
             </details>
           </div>
         </div>
       </section>
+
+      <section class="section section--end" id="end" data-pose="end">
+        <div class="copy end">
+          <h2 class="title" data-in>Your next wob<br />starts here.</h2>
+          <p class="lede" data-in>Download the demo, open Vinny Bass 2, press 1/8T.</p>
+        </div>
+        <nav class="links" aria-label="Get GNARL">
+          <a class="links__a links__a--1" href="./checkout.html">Get GNARL</a>
+          <a class="links__a links__a--2" href="https://github.com/Vicevinnybeats/GNARL/releases/latest/download/GNARL-Windows.zip" rel="noreferrer">Windows</a>
+          <a class="links__a links__a--3" href="https://github.com/Vicevinnybeats/GNARL/releases/latest/download/GNARL-macOS.zip" rel="noreferrer">macOS</a>
+          <a class="links__a links__a--4" href="https://github.com/Vicevinnybeats/GNARL" rel="noreferrer">Source</a>
+        </nav>
+      </section>
     </main>
 
-    <footer class="foot"></footer>
+    <footer class="foot">
+      <span>GNARL &middot; Gnarl Audio</span>
+      <span>Free software, GPLv3 &middot; <a href="https://github.com/Vicevinnybeats/GNARL" rel="noreferrer">source</a></span>
+    </footer>
 
-    <script type="module" src="./src/boot.ts"></script>
+    <script type="module" src="./src/main.ts"></script>
   </body>
 </html>

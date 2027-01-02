@@ -9,6 +9,8 @@
     "preview": "vite preview --port 4174"
   },
   "dependencies": {
+    "@fontsource/archivo": "^6.0.3",
+    "@fontsource/jetbrains-mono": "^6.0.3",
     "gsap": "^3.12.5",
     "three": "^0.170.0"
   },

@@ -2,12 +2,12 @@
 """Generates the plugin's logo SVGs from the SITE'S OWN wordmark.
 
 ONE BRAND, ONE SOURCE OF GEOMETRY. The marketing site's boot screen draws
-GNARL from a stroke font in site/src/loader.ts - polylines in a 0..0.9 by
+GNARL from a stroke font in site/src/glyphs.ts - polylines in a 0..0.9 by
 0..1 box, advance 1.28, tracking 0.1. The plugin's logo is built from
 those same polylines, so the mark somebody sees on the website is the mark
 they see in their DAW, rather than a second drawing of the same word.
 
-If the glyphs in loader.ts change, re-run this and the BinaryData swap in
+If the glyphs in glyphs.ts change, re-run this and the BinaryData swap in
 the same commit. Colour is the site's --accent, #64e6ff.
 
 Strokes are converted to FILLED outlines here (a quad per segment and a
@@ -20,15 +20,15 @@ import math, re, pathlib
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 BLUE = '#64e6ff'
-ADVANCE, TRACKING = 1.28, 0.1          # loader.ts: GLYPH_ADVANCE, textGeometry(..., 0.1)
+ADVANCE, TRACKING = 1.28, 0.1          # glyphs.ts: GLYPH_ADVANCE; the old boot screen's tracking 0.1
 STROKE = 0.13                          # stroke width as a fraction of cap height
 
 def glyphs():
-    src = (ROOT / 'site/src/loader.ts').read_text()
+    src = (ROOT / 'site/src/glyphs.ts').read_text()
     out = {}
     for ch in 'GNARL':
         m = re.search(r'^\s*%s:\s*(\[.*\]),\s*$' % ch, src, re.M)
-        assert m, f'glyph {ch} not found in loader.ts'
+        assert m, f'glyph {ch} not found in glyphs.ts'
         out[ch] = eval(m.group(1))     # plain nested number lists
     return out
 
@@ -46,7 +46,7 @@ def disc(p, r):
 
 def word_paths(text, h, ox, oy, G):
     """Cap height h; (ox, oy) is the top-left of the cap box. y is flipped:
-    loader.ts is y-up (three.js), SVG is y-down."""
+    glyphs.ts is y-up, SVG is y-down."""
     d, pen, w = [], 0.0, STROKE * h
     for ch in text:
         for stroke in G[ch]:

@@ -863,3 +863,24 @@ the merge commit forward: `git log 7651809..`.
   riddim"), re-levelled to -6 dBFS; seven of the nine wobs are 1/8T. Every
   wob still within the AI's limits (moves 0.43-0.78, 4.5-8.7 dB from the
   nearest reference); docs/design/riddim-05-bank.md.
+
+## 2027-01-02 - The website rebuilt around a 3D GNARL
+
+- `site/` (a separate program, not GPL): the landing page is now one solid
+  GNARL unit in three.js - the plugin's panel laid out as hardware, in the
+  plugin's colours and fonts (Archivo, JetBrains Mono, bundled) - beside the
+  words on a desktop, above them on a phone. Each section turns the camera
+  to its module: WOBBLE's rate keys change the unit's wob at the real rate
+  (1/8T is 7 a second at 140 BPM), VOWEL's keys its formant screen, GRIT
+  lights DIST -> FOLD -> CRUSH -> OTT in turn, AI pulses AI PRESET. A clip
+  playing in SOUNDS draws its own waveform on the OSC screen and repaints
+  the page and the unit's lights. `site/src/device.ts`, `main.ts`,
+  `site.css`; structure borrowed from the producer's 808 site (split hero,
+  sound shelf, price bars, link tiles).
+- Removed: the boot screen, the particle journey and its helpers (`boot.ts`,
+  `journey.ts`, `loader.ts` and eight more). The logo's stroke glyphs moved
+  to `site/src/glyphs.ts`; `tools/make_logo.py` reads them there and writes
+  identical marks.
+- `tools/screenshot_site.mjs` photographs every section at both sizes once
+  the camera reports it has arrived (`window.gnarlSite.isSettled()`).
+- "55 built-in patches" (was 45) in the page's text and structured data.

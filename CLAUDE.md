@@ -296,7 +296,7 @@ codebase:
   See [`LICENSING.md`](LICENSING.md).
 - **Record every change** in [`CHANGES.md`](CHANGES.md) — GPLv3 §5(a).
 - **The logo is the website's**: `tools/make_logo.py` reads the stroke-font
-  glyphs out of `site/src/loader.ts`, colour `#64e6ff`, painted pinned (not
+  glyphs out of `site/src/glyphs.ts`, colour `#64e6ff`, painted pinned (not
   from the skin) in `synth_section.h`. Change the glyphs there, regenerate,
   re-embed, in one commit.
 - File extensions (`.vital`, `.vitaltable`, `.vitalskin`, `.vitallfo`,
@@ -507,217 +507,54 @@ Phase 2 candidates, with what already exists in upstream:
 
 ## 10. The marketing site
 
-Deployed by Vercel from `site/` (`vercel.json` → `tools/assemble_deploy.mjs`).
-`/app` is the phone version, fetched from the latest release (a tombstone
-page only when no release carries it). The site links to it NOWHERE: the
-producer will sell GNARL, so there is no play button - the SOUNDS clips are
-the showcase. The cards' motion follows
-the scroll position, not a timer (`site/src/motion.ts`), and plays back on
-the way up. `#stage` and `#rain` are `100lvh` and skip same-size resizes: a
-phone's address bar used to resize the 3D canvas on every slide, which
-rebuilt the render targets (the lag scrolling down) and grew the object on
-the way back up. Phones start at pixel ratio 1.25. **SOUNDS** (section 02, id still `presets` so the
-journey's formations keep their order) plays clips GNARL rendered itself:
+Deployed by Vercel from `site/` (`vercel.json` -> `tools/assemble_deploy.mjs`);
+**pushing the working branch redeploys the live site**. `/app` is the phone
+version, fetched from the latest release (a tombstone page only when no
+release carries it). The site links to it NOWHERE: the producer will sell
+GNARL, so there is no play button - the SOUNDS clips are the showcase.
 `node tools/render_demos.mjs` writes `site/public/sounds/*.mp3` and
 `sounds.json`; the producer's own MP3s go in that folder and in its `OWN`
-list. `site/public/ui-osc.webp` is a 1600x900 screenshot of the current panel
-(Vinny Bass 2, a note held): retake it when the panel changes.
+list. `site/public/ui-osc.webp` is a 1600x900 screenshot of the current
+panel (Vinny Bass 2, a note held): retake it when the panel changes.
 
-### The marketing site
+**Since 2027-01-02 the page is one 3D GNARL unit** (`site/src/device.ts`):
+the plugin's panel as hardware, built from the panel's own layout (panel
+pixels 1600x900 -> world 8x4.5; the module rectangles, knobs, keys and
+screens are tables at the top of the file - move them when the panel
+moves). Screens are canvas textures redrawn live; knobs and keys are meshes.
+`main.ts` holds a pose per section (desktop and phone tables) and blends
+between them by scroll; `site.css` carries the plugin's tokens. Structure
+borrowed from the producer's 808 site (split hero, the sound shelf that
+repaints the page, price bars, link tiles) - its comic/ink look is
+deliberately NOT used (the producer: "something else in 3d that goes with
+the plugin"). The boot screen and particle journey are gone; their lessons
+below still apply to whatever the scene becomes.
 
-[`site/`](site/) — **five pages**, one universe. Three.js + GSAP, built by
-Vite to static files. See [`site/README.md`](site/README.md) for the page
-table, the model drop-in slot and where to get models.
-
-Four of the five are the **same shader walking a different slice** of one
-continuous transformation — orbits, the oscillator's harmonic surface, a
-double helix, a vortex, the interface's own rectangle — so arriving on
-ENGINE picks up where HOME left off instead of resetting to something
-unrelated. A page differs only by the `{ from, to }` it walks.
-
-The fifth, FX, is a **dissolve**: a solid object burning away into its own
-dust. The rack takes a signal apart, so the page's subject and its animation
-are the same idea rather than an animation applied to a subject.
-
-**Damping is a function of TIME, not of frames**, and this is the third time
-this project has hit that mistake. `x += (target - x) * 0.075` advances 7.5%
-*per frame*: half a second to settle at 60 fps, two seconds at 15 — and each
-frame jumps 7.5% of whatever distance a fast flick opened. You see four or
-five discrete positions and the page appears to cut between them. That is
-what "it teleports when I scroll fast" was. Everything eases through
-`1 - exp(-rate * dt)`, which is the same exponential sampled correctly and
-composes exactly — the identical argument the meter ballistics in §3 rest
-on. The other two in the family: the meter that read the block size, and the
-text decode that counted frames.
-
-**Additive light SUMS.** The per-particle alpha that looks right for one
-particle is flat white for ninety thousand of them. Both the figure and the
-dissolve's dust were rebuilt after a screenshot showed a white disc with the
-copy floating on it, and the second time the cause was arithmetic rather than
-taste: the mote fade window was 0.55 while the burn threshold stopped at
-1.15, so the last motes released reached an age of only 0.27 and sat there at
-near-full brightness. The bloom **threshold** is the number that matters, not
-its strength.
-
-**A figure made of soft sprites is a cloud, never a drawing.** Line art —
-thin bright curves on black — is legible because the strokes are thin and the
-gaps are empty; a dense field of sprites is fog. The figure is `LineSegments`.
-
-**The dissolve samples its noise in OBJECT space.** In world space the
-pattern is nailed to the room, so rotating the object makes the burn crawl
-across it like a searchlight rather than like the thing itself decaying. The
-particles read the *same* field at the *same* coordinates as the surface
-shader — one shared GLSL string — so each mote lets go exactly when the
-surface under it opens. A timer or a random stagger drifts out of step with
-the hole it is supposed to be coming from.
-
-**Model → particles: sample the TRIANGLES, not the vertices.** Vertex
-positions give a cloud whose density maps how the modeller subdivided — dense
-along detailed parts, empty across a large flat face. Points are scattered
-across triangles picked with probability proportional to area, via a
-cumulative table and a binary search (a loop per point over a hundred
-thousand triangles freezes the tab). The uniform point inside a triangle
-needs the `sqrt` on the first barycentric weight; without it the points
-bunch at every centroid, which on a low-poly model is a visible dot per face.
-
-**The default figure is generated, not downloaded** — a loudspeaker driver
-as a lathe. On theme, and with no licence question, which §9 makes a
-requirement rather than a preference: a downloaded mesh is an asset exactly
-as a wavetable is. The model slot is opt-in through a `<meta>` tag so a
-default build makes no request and logs no 404.
-
-**The figure sits BESIDE the words, never behind them**, and the offset is
-measured along the camera's own **right vector** as a fraction of the
-frustum. Not world x: the camera orbits, so by the last page it is a hundred
-degrees round the arc and world x has become depth — the figure obediently
-stayed centred and sat on the copy, and every fix that read it as "not far
-enough" made it worse somewhere else.
-
-**On a phone there is no fixed band to aim at, because the card scrolls.**
-Three attempts: aiming the camera up (which pitches the view and slides the
-world *down*, the opposite of the intent), then raising the object into the
-strip above the card at 40svh (which only exists at the top of the page — by
-a third of the way down the object had left the viewport and the screen was
-empty). What works is centred slightly high and scaled to about a quarter of
-the frame, with the card passing over its lower part. A subject partly behind
-the text reads as depth; a subject that leaves the screen reads as broken.
+- **Damping is a function of TIME, not of frames.** `x += (t - x) * 0.075`
+  settles in half a second at 60 fps and two at 15, and a fast flick jumps.
+  Everything eases through `1 - exp(-rate * dt)`, with `dt` clamped so a
+  backgrounded tab does not fling the camera on its first frame back.
+- **A fixed wait before a screenshot is a guess at the frame rate**, wrong
+  under software GL. The page reports `window.gnarlSite.isSettled()`;
+  `tools/screenshot_site.mjs` waits 700 ms (so the scroll handler has run)
+  and then asks.
+- **A composition is a fraction of the frustum**, never world units: the
+  unit is placed with `camera.setViewOffset` (`shiftX`/`shiftY` as fractions
+  of the view), so it sits BESIDE the words on a desktop and above the card
+  on a phone at any window size. Check both sizes at every section.
+- **`#stage` is `100lvh` and skips same-size resizes**: a phone's address bar
+  used to resize the canvas on every slide. Phones run at pixel ratio 1.25.
+- **A clear colour is not a background**: tone mapping and sRGB output move
+  it. The backdrop is a CSS gradient behind a transparent canvas.
+- **The CSP** (`vercel.json`) allows fonts, media and scripts from self only
+  (plus the analytics host): bundle fonts through `@fontsource`, never a
+  font CDN.
 
 ```bash
 cd site && npm run build
 (cd dist && python3 -m http.server 4174 --bind 127.0.0.1 &)
-node ../tools/screenshot_site.mjs <output-directory>
+node ../tools/screenshot_site.mjs <output-directory>   # every section, 1440x900 and 390x844
 ```
-
-That script drives **both sizes to six fractions of the one page's scroll** —
-the interesting stops fall *between* sections, where no element sits, which
-is why it scrolls by absolute offset rather than into view. It re-reads
-`scrollY` in a separate `evaluate` to check where it landed, because
-Playwright's phone emulation briefly reports a viewport four times too tall,
-the browser clamps `scrollTop` against it, and an earlier version photographed
-the wrong section entirely while the check passed.
-
-**A fixed wait before a screenshot is a GUESS AT THE FRAME RATE, and it was
-wrong.** The easing here is a function of time with the per-frame step
-clamped at 0.1s — correct, so a backgrounded tab does not fling the camera
-across the world on its first frame back — but it means that under software
-GL, at a few frames a second, easing advances *at most 0.1s per frame*. The
-tool's 2.6s wait therefore bought five frames of a two-second camera move,
-and **every picture was of the camera still closing on its mark**. Two
-compositional faults were diagnosed and "fixed" from those pictures before
-the pictures themselves turned out to be the problem.
-
-The scene now reports whether it has settled (`Journey.isSettled`) and the
-tool asks. It also waits 700ms **before** asking, because `isSettled()` still
-describes the previous stop until ScrollTrigger has fired — without that the
-wait returns instantly on a stale `true`, which is the same mistake as
-reading `scrollY` in the `evaluate` that set it.
-
-**A composition is a fraction of the frustum, never a number of world
-units** — and the journey broke this twice over. The camera's pull-back was a
-constant 22 units, so how large a formation appeared was decided by whatever
-radius that formation happened to be built at: the hero filled 45% of the
-frame and everything after it 10–20%, so the page appeared to be running away
-from the viewer. Each formation declares a radius now and the distance is
-solved from it. The *panel's* declared radius is deliberately not its
-bounding sphere: it is a wide flat rectangle, so framing its half-diagonal
-against the frame's **height** left the width two thirds empty and the
-instrument arrived as a postage stamp at the one moment the page asks you to
-look at it.
-
-**And the schedule that maps sections to objects is MEASURED.** It was
-`scroll / 0.82`, a constant with nothing behind it; the sections actually
-centre at 0, 0.244, 0.489, 0.733 and 0.977, so the interface was landing on
-the FX section and the dissolve on PRESETS — every object one section early.
-`boot.ts` measures the last section's centre, which also means it cannot
-drift the next time a paragraph gets longer.
-
-### The boot screen
-
-`site/src/loader.ts` — a HUD dial that fills while the page loads, the
-wordmark inside it, drawn **entirely in three.js**: no DOM text, no font
-file, no image. Every glyph is a polyline from a small stroke font in that
-file, and the percentage is seven-segment digits switched through a buffer
-attribute rather than re-tessellated.
-
-**The number is the real load**, from `THREE.DefaultLoadingManager` and the
-stages either side of it, and it never reaches 100 before a frame has
-actually been *drawn* — not merely before the objects exist, because the
-first frame is where the shaders compile and on a slow machine that is the
-longest pause of the load. `journey.ts` is reached through a **dynamic
-import**, which is the whole reason the loader is worth having: a static one
-puts the scene in the first chunk and the browser parses every byte of it
-before a frame of the loader can be drawn.
-
-**A clear colour is not a background.** `OutputPass` converts the frame to
-sRGB on the way out, so `setClearColor(0x05030e)` — picked as a near-black —
-came back out a visible violet-grey, several stops brighter than the site it
-introduces. The backdrop is a CSS gradient on `#boot`; CSS is not in that
-pipeline. And the first layout put all four elements at the origin, so the
-bar ran through the dial's lower arc and the wordmark measured 0.735 across
-inside a ring 0.60 wide. Both were invisible in the diff and unmissable in
-the picture, which is §6's rule about this repository's other UI as well.
-
-```bash
-node ../tools/screenshot_loader.mjs <output-directory>
-```
-
-It throttles the connection through CDP, because on a local server the state
-worth photographing lasts under a second. `screenshot_site.mjs` now has to
-**click through the boot screen** before it can scroll, or every picture it
-takes is of the loader — and it clicks *repeatedly* until the canvas is gone,
-because the loader ignores a click until a frame has been drawn and the
-`gn-booting` class comes off while the fade still has frames to run.
-
-**The page is ASSEMBLED out of the boot screen, not cut to.** Clicking
-through starts one arrival: the dial rushes past the camera, the camera
-dollies in from 2.4× the framing distance, the figure's strokes fly in from
-every side and converge — each along its own line, on its own slice of the
-window, brighter while still travelling — and the header, the hero's lines
-and the footer slide in from the edges they belong to.
-
-**One clock drives all of it**, a clamped frame step in `boot.ts` — the same
-step the loader's exit advances on. A CSS transition or a GSAP tween would be
-a second easing on a different clock, and *this repository has now made that
-mistake five times*: the meter that read the block size, the text decode that
-counted frames, the scroll damping, the screenshot tool's fixed wait, and the
-loader torn down on a 1400ms timer while its fade advanced per frame — which
-left a half-faded boot screen frozen over a live page, permanently, because a
-disposed renderer keeps whatever it last drew.
-
-`isSettled()` waits on the figure's build as well as the dolly, since the
-build finishes later. Reduced motion skips the build **in the 3D half as well
-as the CSS half**.
-
-**A phone runs out of FILL RATE here, not geometry** — the scene is a bloomed
-full-screen composite. Three levers, in order: the pixel ratio caps at 1.25
-(a phone reports 3, so even 1.5 rendered 2.25× the panel's pixels through a
-chain touching each several times), the bloom runs at half resolution (its
-output is entirely low frequency, so a half-size target is very nearly the
-same picture for a quarter of the pixels), and MSAA is off (the bloom's blur
-was buying most of what it was for).
-
----
-
 
 ## 11. Conventions
 
